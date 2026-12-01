@@ -1,7 +1,8 @@
 """21s 9:16 holiday ad for nail tech Jenie at The One Nails & Lash.
 
 Usage: python3 make_video.py OUT_silent.mp4
-Logo intro -> 3x slow-motion of the 4K/120fps clip -> two photo shots ->
+Opens straight on the nails (3x slow-motion of the 4K/120fps clip) with the logo
+badge on top -> beat-cut close-ups of each nail -> photo ->
 end card with logo, Jenie's phone and the salon address. Black & gold to
 match the salon logo, with falling snow. Dissolves land on the 80 BPM bars.
 """
@@ -19,7 +20,7 @@ W, H, FPS = 1080, 1920, 30
 TOTAL = 21.0
 XF = 0.6
 
-TECH = "JENIE"
+TECH = "JENNIE"
 PHONE = "(516) 360-5402"
 ADDR1 = "1444 Union Tpke"
 ADDR2 = "New Hyde Park, NY 11040"
@@ -31,11 +32,11 @@ def ft(path, size, var=None):
     return f
 
 INTER = "/usr/share/fonts/opentype/inter/"
-F_ITAL = ft(os.path.join(FONTS, "PlayfairDisplay-Italic.ttf"), 78, "Italic")
+F_ITAL = ft(os.path.join(FONTS, "PlayfairDisplay-Italic.ttf"), 86, "Medium Italic")
 F_ITAL_L = ft(os.path.join(FONTS, "PlayfairDisplay-Italic.ttf"), 88, "Italic")
 F_PHONE = ft(os.path.join(FONTS, "PlayfairDisplay.ttf"), 92, "Regular")
 F_NAME = ft("/usr/share/fonts/truetype/crosextra/Caladea-Bold.ttf", 170)
-F_TRACK = ft(INTER + "Inter-Medium.otf", 32)
+F_TRACK = ft(INTER + "Inter-SemiBold.otf", 38)
 F_ADDR = ft(INTER + "Inter-Regular.otf", 40)
 
 CREAM = (248, 242, 232)
@@ -99,7 +100,7 @@ def cream_layer(fn, alpha=1.0, shadow=True):
 
 # ---------- static overlays ----------
 yy = np.arange(H, dtype=np.float32)
-g = np.clip((yy - H * 0.6) / (H * 0.4), 0, 1) ** 1.2 * 230
+g = np.clip((yy - H * 0.48) / (H * 0.52), 0, 1) ** 1.1 * 235
 g = np.maximum(g, np.clip(1 - yy / 240, 0, 1) * 90)
 SHADE = Image.new("RGBA", (W, H), (10, 8, 8, 255))
 SHADE.putalpha(Image.fromarray(np.repeat(g[:, None], W, 1).astype(np.uint8)))
@@ -127,7 +128,6 @@ def logo_sprite(size):
     lg.putalpha(LOGO_MASK_FULL.resize((size, size), Image.LANCZOS))
     return lg
 
-LOGO_INTRO = logo_sprite(940)
 LOGO_END = logo_sprite(760)
 
 def place(fr, spr, cx, cy, scale=1.0, alpha=1.0):
@@ -233,102 +233,133 @@ def grade(img):
 P1 = grade(Image.open(os.path.join(HERE, "photo1.jpg")).convert("RGB"))
 P2 = grade(Image.open(os.path.join(HERE, "photo2.jpg")).convert("RGB"))
 
-def caption(fr, u, t0, small, lines):
-    k = ease((u - t0) / 0.7)
+
+# logo badge: the round part of the logo, shown on top of the footage from frame one
+_bx, _by, _br = 683, 677, 545
+_b = logo_src.crop((_bx - _br, _by - _br, _bx + _br, _by + _br)).resize((240, 240), Image.LANCZOS).convert("RGBA")
+_bm = Image.new("L", (960, 960), 0)
+ImageDraw.Draw(_bm).ellipse((8, 8, 952, 952), fill=255)
+_b.putalpha(_bm.filter(ImageFilter.GaussianBlur(6)).resize((240, 240), Image.LANCZOS))
+BADGE = _b
+
+def badge(fr, t):
+    a = clamp01(t / 0.4) * 0.97
+    place(fr, BADGE, W / 2, 205, 1.0, a)
+
+# captions sit above TikTok/Reels' bottom UI (keep clear of the last ~380px)
+CAP_SMALL_Y, CAP_BIG_Y, CAP_STEP = 1300, 1400, 100
+
+def caption(fr, u, t0, small, lines, fade=0.6):
+    k = ease((u - t0) / fade)
     if k <= 0:
         return
-    fr.alpha_composite(gold_layer(lambda d: tracked(d, W / 2, 1560 + (1 - k) * 18, small, F_TRACK, 10), k))
+    fr.alpha_composite(gold_layer(lambda d: tracked(d, W / 2, CAP_SMALL_Y + (1 - k) * 18, small, F_TRACK, 10), k))
     for i, line in enumerate(lines):
-        kk = ease((u - t0 - 0.2 - 0.18 * i) / 0.7)
+        kk = ease((u - t0 - 0.15 - 0.15 * i) / fade)
         if kk > 0:
             fr.alpha_composite(cream_layer(lambda d, line=line, i=i, kk=kk: d.text(
-                (W / 2, 1655 + i * 94 + (1 - kk) * 22), line, font=F_ITAL, fill=255, anchor="mm"), kk))
+                (W / 2, CAP_BIG_Y + i * CAP_STEP + (1 - kk) * 22), line, font=F_ITAL, fill=255, anchor="mm"), kk))
+
+def flash(fr, x, dur=0.12, peak=0.5):
+    if 0 <= x < dur:
+        fr.alpha_composite(Image.new("RGBA", (W, H), (255, 246, 232, int(255 * peak * (1 - x / dur)))))
 
 # ---------- shots: fn(u) with u = local time incl. dissolve lead-in ----------
-def shot_intro(u):
-    fr = BG_IMG.copy()
-    k = ease(u / 1.0)
-    place(fr, LOGO_INTRO, W / 2, 820, 0.92 + 0.08 * k, k)
-    shine(fr, (W / 2 - 470, 350, W / 2 + 470, 1290), (u - 1.0) / 0.9)
-    k2 = ease((u - 1.2) / 0.7)
-    if k2 > 0:
-        fr.alpha_composite(gold_layer(lambda d: tracked(d, W / 2, 1400, "HOLIDAY COLLECTION", F_TRACK, 12), k2))
-    k3 = ease((u - 1.5) / 0.7)
-    if k3 > 0:
-        fr.alpha_composite(cream_layer(lambda d: d.text((W / 2, 1500 + (1 - k3) * 20), "by Jenie",
-                                                        font=F_ITAL_L, fill=255, anchor="mm"), k3))
-    sparkles(fr, u, 0.8)
-    snow(fr, u, 0.9)
+def shot_clip(u):
+    """0-6s: slow-motion clip, hook caption from frame one, then the cat-eye caption."""
+    src = CLIP.get(int(max(0, u - XF / 2) * FPS))
+    z = 1.0 + 0.12 * smooth(u / 6.6)
+    fr = grade(view(src, 590, 980, H / z)).convert("RGBA")
+    fr.alpha_composite(SHADE)
+    snow(fr, u, 0.55)
+    mid = 3.0 + XF / 2
+    if u < mid:
+        lay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        caption(lay, u, XF / 2 - 0.05, "BY JENNIE", ["Holiday nails", "that steal the show."], fade=0.45)
+        out = 1 - clamp01((u - (mid - 0.4)) / 0.35)
+        if out < 1:
+            lay.putalpha(lay.getchannel("A").point(lambda v: int(v * out)))
+        fr.alpha_composite(lay)
+    else:
+        caption(fr, u - mid, 0.05, "CAT-EYE SHIMMER", ["Catches every", "single light."])
     return fr
 
-def photo(img, a, b, vh0, vh1):
+# beat-cut close-ups (one per beat = 0.75s) from the full-res photos
+DETAILS = [  # (image, centre, view height)
+    (P1, (560, 1470), 880),   # snowman + gift box
+    (P1, (840, 1530), 880),   # bows + peppermint
+    (P2, (700, 1170), 900),   # top hand row
+    (P2, (540, 1510), 860),   # snowman + gift (2nd angle)
+    (P1, (900, 1190), 880),   # cat-eye bows + peppermint
+    (P2, (690, 1430), 1250),  # pull back: whole set
+]
+BEAT = 0.75
+
+def montage(u):
+    x = u - XF / 2
+    i = min(len(DETAILS) - 1, max(0, int(x // BEAT)))
+    lx = x - i * BEAT if x >= 0 else 0
+    img, c, vh = DETAILS[i]
+    z = 1.0 + 0.06 * (lx / BEAT)
+    fr = view(img, c[0], c[1], vh / z)
+    fr = fr.filter(ImageFilter.UnsharpMask(radius=1.2, percent=45, threshold=3)).convert("RGBA")
+    fr.alpha_composite(SHADE)
+    if x >= 0 and i > 0:
+        flash(fr, lx)
+    snow(fr, 6 + u, 0.45)
+    return fr
+
+def photo(img, a, b, vh0, vh1, dur):
     def fn(u):
-        e = smooth(u / 3.6)
+        e = smooth(u / (dur + XF))
         fr = view(img, a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e, vh0 + (vh1 - vh0) * e)
         fr = fr.filter(ImageFilter.UnsharpMask(radius=1.2, percent=40, threshold=3)).convert("RGBA")
         fr.alpha_composite(SHADE)
+        snow(fr, 10 + u, 0.5)
         return fr
     return fn
 
-p1 = photo(P1, (760, 1350), (820, 1420), 2576, 2150)
-p2 = photo(P2, (820, 1450), (740, 1400), 2300, 2000)
+p2 = photo(P2, (800, 1400), (740, 1380), 2400, 2000, 3.0)
 
 def shot_end(u):
     fr = BG_IMG.copy()
     k = ease(u / 0.8)
-    place(fr, LOGO_END, W / 2, 540, 0.94 + 0.06 * k, k)
-    shine(fr, (W / 2 - 380, 160, W / 2 + 380, 920), (u - 0.9) / 0.9)
+    place(fr, LOGO_END, W / 2, 500, 0.94 + 0.06 * k, k)
+    shine(fr, (W / 2 - 380, 120, W / 2 + 380, 880), (u - 0.9) / 0.9)
     def t_in(t0, layer_fn):
-        kk = ease((u - t0) / 0.7)
+        kk = ease((u - t0) / 0.6)
         if kk > 0:
             fr.alpha_composite(layer_fn(kk))
-    t_in(0.5, lambda kk: cream_layer(lambda d: d.text((W / 2, 1000 + (1 - kk) * 18), "Book with",
+    t_in(0.4, lambda kk: cream_layer(lambda d: d.text((W / 2, 955 + (1 - kk) * 18), "Book with",
                                                       font=F_ITAL, fill=255, anchor="mm"), kk))
-    t_in(0.7, lambda kk: gold_layer(lambda d: tracked(d, W / 2, 1110 + (1 - kk) * 18, TECH, F_NAME, 26), kk))
-    t_in(1.0, lambda kk: gold_layer(lambda d: tracked(d, W / 2, 1235, "CALL TO BOOK", F_TRACK, 12), kk))
-    t_in(1.1, lambda kk: cream_layer(lambda d: d.text((W / 2, 1320), PHONE, font=F_PHONE, fill=255,
+    t_in(0.6, lambda kk: gold_layer(lambda d: tracked(d, W / 2, 1065 + (1 - kk) * 18, TECH, F_NAME, 24), kk))
+    t_in(0.9, lambda kk: gold_layer(lambda d: tracked(d, W / 2, 1185, "CALL TO BOOK", F_TRACK, 12), kk))
+    t_in(1.0, lambda kk: cream_layer(lambda d: d.text((W / 2, 1268), PHONE, font=F_PHONE, fill=255,
                                                       anchor="mm"), kk))
-    t_in(1.4, lambda kk: gold_layer(lambda d: (d.rectangle((W / 2 - 70, 1405, W / 2 + 70, 1406), fill=255),
-                                               d.text((W / 2, 1460), ADDR1, font=F_ADDR, fill=255, anchor="mm"),
-                                               d.text((W / 2, 1515), ADDR2, font=F_ADDR, fill=255, anchor="mm")), kk))
-    sparkles(fr, 15 + u, 0.7)
-    snow(fr, 15 + u, 0.9)
+    t_in(1.3, lambda kk: gold_layer(lambda d: (d.rectangle((W / 2 - 70, 1350, W / 2 + 70, 1351), fill=255),
+                                               d.text((W / 2, 1405), ADDR1, font=F_ADDR, fill=255, anchor="mm"),
+                                               d.text((W / 2, 1460), ADDR2, font=F_ADDR, fill=255, anchor="mm")), kk))
+    sparkles(fr, 13 + u, 0.7)
+    snow(fr, 13 + u, 0.9)
     return fr
+
+SHOTS = [  # (start, end, fn, caption-or-None)
+    (0.0, 6.0, shot_clip, None),
+    (6.0, 10.5, montage, ("THE DETAILS", ["Snowmen, bows", "& peppermint swirls."])),
+    (10.5, 13.5, p2, ("THE ONE NAILS & LASH", ["Your holiday set", "is waiting."])),
+    (13.5, 21.0, shot_end, None),
+]
+BADGE_UNTIL = 13.5
 
 def render_shot(k, t):
     s0, s1, fn, cap = SHOTS[k]
     u = t - s0 + XF / 2
     fr = fn(u)
     if cap:
-        caption(fr, u, 0.7, cap[0], cap[1])
+        caption(fr, u, XF / 2 + 0.2, cap[0], cap[1])
+    if s0 < BADGE_UNTIL:
+        badge(fr, t)
     return fr
-
-# the clip shows two captions, swapped at its midpoint
-def shot_clip(u):
-    src = CLIP.get(int(max(0, u - XF / 2) * FPS))
-    z = 1.0 + 0.10 * smooth(u / 6.6)
-    fr = grade(view(src, 590, 1000, H / z)).convert("RGBA")
-    fr.alpha_composite(SHADE)
-    snow(fr, 3 + u, 0.55)
-    mid = 3.0 + XF / 2
-    if u < mid:
-        out = 1 - clamp01((u - (mid - 0.45)) / 0.4)
-        lay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-        caption(lay, u, 0.7, "HOLIDAY COLLECTION", ["Holiday nails", "are here."])
-        if out < 1:
-            lay.putalpha(lay.getchannel("A").point(lambda v: int(v * out)))
-        fr.alpha_composite(lay)
-    else:
-        caption(fr, u - mid, 0.1, "CAT-EYE SHIMMER", ["Catches every", "single light."])
-    return fr
-
-SHOTS = [  # (start, end, fn, caption-or-None)
-    (0.0, 3.0, shot_intro, None),
-    (3.0, 9.0, shot_clip, None),
-    (9.0, 12.0, p1, ("THE DETAILS", ["Snowmen, gift bows", "& peppermint swirls."])),
-    (12.0, 15.0, p2, ("BY JENIE", ["Your holiday set", "is waiting."])),
-    (15.0, 21.0, shot_end, None),
-]
 
 enc = subprocess.Popen(
     ["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
