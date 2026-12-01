@@ -1,5 +1,5 @@
 """Elegant holiday bed: piano + strings + celesta + sleigh bells, 80 BPM, 21s (7 bars of 3s).
-Usage: python3 make_music.py out.wav
+Usage: python3 make_music.py out.wav [lux]   ("lux" = no bells/pulse, softer and more elegant)
 """
 import sys
 import wave
@@ -75,6 +75,7 @@ mel = [(1, 0, 88), (1, 1, 86), (1, 2, 84), (1, 3, 81), (2, 0, 84), (2, 1.5, 81),
        (3, 0, 83), (3, 1, 84), (3, 2, 86), (3, 3, 83), (4, 0, 84), (4, 2, 88), (5, 0, 84),
        (5, 1, 81), (5, 2, 84), (6, 0, 88), (6, 2, 91)]
 
+LUX = len(sys.argv) > 2 and sys.argv[2] == "lux"
 music, perc = np.zeros(N), np.zeros(N)
 for b, (ch, pd) in enumerate(zip(chords, pads)):
     b0 = b * BAR
@@ -85,13 +86,13 @@ for b, (ch, pd) in enumerate(zip(chords, pads)):
             break
         add(music, piano(ch[idx] + 12, 0.4, 2.5), b0 + BEAT * (0.5 + k * 0.5))
     add(music, strings(pd, BAR + (1.0 if not last else 0.1)), max(0, b0 - 0.3))
-    if 1 <= b <= 5:
+    if 1 <= b <= 5 and not LUX:
         add(perc, pulse(), b0)
         add(perc, pulse() * 0.55, b0 + BEAT * 2)
         for k in range(8):
             add(perc, bells(1.0 if k % 2 == 0 else 0.55), b0 + k * BEAT / 2)
 for bar, beat, m in mel:
-    add(music, celesta(m, 1.0), bar * BAR + beat * BEAT)
+    add(music, celesta(m, 0.75 if LUX else 1.0), bar * BAR + beat * BEAT)
 add(music, celesta(96, 0.8, 3.0), 0.1)            # opening twinkle
 add(music, celesta(91, 0.6, 3.0), 0.35)
 
