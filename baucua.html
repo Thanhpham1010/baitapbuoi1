@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bầu Cua Tôm Cá</title>
+<style>
+  :root {
+    --red: #b3121b; --red-dark: #7a0b11; --gold: #f5c542; --gold-dark: #c9971c;
+    --cream: #fff6dc; --ink: #2b1a0e;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; font-family: "Segoe UI", system-ui, sans-serif;
+    background: radial-gradient(circle at top, #d4232d, var(--red-dark) 70%);
+    color: var(--cream); display: flex; flex-direction: column; align-items: center;
+    padding: 16px;
+  }
+  h1 { margin: 4px 0 2px; color: var(--gold); text-shadow: 2px 2px 0 var(--red-dark); letter-spacing: 1px; }
+  .sub { margin: 0 0 12px; opacity: .85; font-size: 14px; }
+  .wrap { width: 100%; max-width: 760px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center;
+    background: rgba(0,0,0,.25); padding: 10px 14px; border-radius: 12px; margin-bottom: 12px; }
+  .money { font-size: 20px; font-weight: 700; color: var(--gold); }
+  .chips { display: flex; gap: 6px; }
+  .chip { width: 46px; height: 46px; border-radius: 50%; border: 3px dashed #fff; font-weight: 700;
+    cursor: pointer; color: #fff; font-size: 13px; }
+  .chip[data-v="10"] { background: #2f7d32; } .chip[data-v="50"] { background: #1565c0; }
+  .chip[data-v="100"] { background: #6a1b9a; } .chip[data-v="500"] { background: #212121; }
+  .chip.active { outline: 3px solid var(--gold); transform: scale(1.1); }
+
+  .bowl { display: flex; justify-content: center; gap: 14px; background: var(--cream); border-radius: 50%/30%;
+    padding: 24px 10px; margin-bottom: 12px; border: 6px solid var(--gold-dark); position: relative; }
+  .die { width: 86px; height: 86px; background: #fff; border-radius: 14px; display: flex; align-items: center;
+    justify-content: center; font-size: 52px; box-shadow: 0 4px 0 #bbb, 0 6px 12px rgba(0,0,0,.3); color: var(--ink); }
+  .die.shake { animation: shake .12s infinite; }
+  @keyframes shake { 0%{transform:rotate(-12deg) translateY(-4px)} 50%{transform:rotate(12deg) translateY(4px)} 100%{transform:rotate(-12deg)} }
+  .badge { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); background: var(--gold);
+    color: var(--red-dark); font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 10px; white-space: nowrap; display: none; }
+
+  .board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
+  .cell { background: var(--cream); color: var(--ink); border-radius: 14px; padding: 10px 6px; text-align: center;
+    cursor: pointer; border: 4px solid var(--gold-dark); position: relative; user-select: none; transition: transform .1s; }
+  .cell:hover { transform: translateY(-2px); }
+  .cell .ico { font-size: 54px; line-height: 1.1; }
+  .cell .name { font-weight: 700; font-size: 17px; }
+  .cell .bet { position: absolute; top: 6px; right: 8px; background: var(--red); color: #fff; border-radius: 12px;
+    padding: 2px 8px; font-size: 13px; font-weight: 700; display: none; }
+  .cell.win { border-color: #2e7d32; box-shadow: 0 0 0 4px #66bb6a; }
+  .cell.lose { opacity: .55; }
+
+  .actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-bottom: 10px; }
+  button.btn { border: none; border-radius: 10px; padding: 12px 22px; font-size: 16px; font-weight: 700; cursor: pointer; }
+  .btn-roll { background: var(--gold); color: var(--red-dark); box-shadow: 0 4px 0 var(--gold-dark); }
+  .btn-roll:disabled { opacity: .5; cursor: not-allowed; }
+  .btn-sec { background: rgba(255,255,255,.15); color: #fff; }
+  .msg { text-align: center; min-height: 26px; font-size: 18px; font-weight: 600; margin-bottom: 12px; }
+
+  .panel { background: rgba(0,0,0,.3); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; }
+  .panel h3 { margin: 0 0 8px; color: var(--gold); font-size: 16px; }
+  .modes { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  .modes label { background: rgba(255,255,255,.1); padding: 6px 12px; border-radius: 8px; cursor: pointer; }
+  .modes input { margin-right: 6px; }
+  .pickers { display: none; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .pickers select { font-size: 16px; padding: 6px; border-radius: 8px; }
+  .preview { display: none; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .preview .next { font-size: 34px; background: var(--cream); border-radius: 10px; padding: 2px 10px; }
+  .hint { font-size: 13px; opacity: .8; margin-top: 6px; }
+  .history { display: flex; flex-wrap: wrap; gap: 6px; font-size: 22px; }
+  .history span { background: rgba(255,255,255,.12); border-radius: 8px; padding: 2px 6px; }
+  .history span.ctl { outline: 2px solid var(--gold); }
+  .stats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; text-align: center; font-size: 14px; }
+  .stats div { background: rgba(255,255,255,.1); border-radius: 8px; padding: 4px; }
+  @media (max-width: 520px) {
+    .die { width: 64px; height: 64px; font-size: 38px; }
+    .cell .ico { font-size: 40px; }
+    .stats { grid-template-columns: repeat(3, 1fr); }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 style="text-align:center">🎲 Bầu Cua Tôm Cá 🎲</h1>
+  <p class="sub" style="text-align:center">Chọn phỉnh, bấm vào ô để đặt cược, rồi bấm “Lắc”. Tiền ảo, chỉ để chơi vui.</p>
+
+  <div class="bar">
+    <div class="money">💰 <span id="money">1000</span> xu</div>
+    <div class="chips">
+      <button class="chip active" data-v="10">10</button>
+      <button class="chip" data-v="50">50</button>
+      <button class="chip" data-v="100">100</button>
+      <button class="chip" data-v="500">500</button>
+    </div>
+  </div>
+
+  <div class="bowl">
+    <div class="badge" id="badge">⚙️ Kết quả đã được định trước</div>
+    <div class="die" id="d0">❓</div><div class="die" id="d1">❓</div><div class="die" id="d2">❓</div>
+  </div>
+
+  <div class="msg" id="msg">Hãy đặt cược!</div>
+
+  <div class="board" id="board"></div>
+
+  <div class="actions">
+    <button class="btn btn-roll" id="roll">🥣 Lắc</button>
+    <button class="btn btn-sec" id="clear">Xoá cược</button>
+    <button class="btn btn-sec" id="rebet">Cược lại</button>
+    <button class="btn btn-sec" id="reset">Chơi lại từ đầu</button>
+  </div>
+
+  <div class="panel">
+    <h3>🎛️ Chế độ kết quả</h3>
+    <div class="modes">
+      <label><input type="radio" name="mode" value="random" checked>Ngẫu nhiên</label>
+      <label><input type="radio" name="mode" value="control">Điều khiển kết quả</label>
+      <label><input type="radio" name="mode" value="predict">Dự đoán (xem trước)</label>
+    </div>
+    <div class="pickers" id="pickers">
+      <span>Kết quả ván tới:</span>
+      <select id="p0"></select><select id="p1"></select><select id="p2"></select>
+      <button class="btn btn-sec" id="randPick" style="padding:6px 12px;font-size:14px">🎲 Gợi ý</button>
+    </div>
+    <div class="preview" id="preview">
+      <span>Ván tới sẽ ra:</span><span class="next" id="nextRes">—</span>
+      <button class="btn btn-sec" id="reroll" style="padding:6px 12px;font-size:14px">🔄 Đổi kết quả khác</button>
+    </div>
+    <div class="hint" id="hint">Xúc xắc lắc hoàn toàn ngẫu nhiên.</div>
+  </div>
+
+  <div class="panel">
+    <h3>📜 Lịch sử (ô viền vàng = ván có điều khiển/xem trước)</h3>
+    <div class="history" id="history"><em style="font-size:14px;opacity:.7">Chưa có ván nào</em></div>
+  </div>
+
+  <div class="panel">
+    <h3>📊 Thống kê số lần xuất hiện</h3>
+    <div class="stats" id="stats"></div>
+  </div>
+</div>
+
+<script>
+const SYMBOLS = [
+  { id: 'nai', name: 'Nai', ico: '🦌' },
+  { id: 'bau', name: 'Bầu', ico: '🎃' },
+  { id: 'ga',  name: 'Gà',  ico: '🐓' },
+  { id: 'ca',  name: 'Cá',  ico: '🐟' },
+  { id: 'cua', name: 'Cua', ico: '🦀' },
+  { id: 'tom', name: 'Tôm', ico: '🦐' },
+];
+const START_MONEY = 1000;
+
+let money = START_MONEY;
+let chip = 10;
+let bets = {};          // id -> amount
+let lastBets = {};
+let mode = 'random';
+let nextResult = null;  // dùng cho chế độ dự đoán
+let rolling = false;
+let history = [];
+let counts = Object.fromEntries(SYMBOLS.map(s => [s.id, 0]));
+
+const $ = id => document.getElementById(id);
+const sym = id => SYMBOLS.find(s => s.id === id);
+const randomResult = () => {
+  const a = new Uint32Array(3);
+  crypto.getRandomValues(a);
+  return Array.from(a, n => SYMBOLS[n % 6].id);
+};
+
+// ---- Bàn cược ----
+const board = $('board');
+SYMBOLS.forEach(s => {
+  const el = document.createElement('div');
+  el.className = 'cell';
+  el.dataset.id = s.id;
+  el.innerHTML = `<div class="bet"></div><div class="ico">${s.ico}</div><div class="name">${s.name}</div>`;
+  el.addEventListener('click', () => placeBet(s.id));
+  el.addEventListener('contextmenu', e => { e.preventDefault(); removeBet(s.id); });
+  board.appendChild(el);
+});
+
+function placeBet(id) {
+  if (rolling) return;
+  clearMarks();
+  if (money < chip) { setMsg('Không đủ xu để đặt thêm!'); return; }
+  money -= chip;
+  bets[id] = (bets[id] || 0) + chip;
+  render();
+}
+function removeBet(id) {
+  if (rolling || !bets[id]) return;
+  const v = Math.min(chip, bets[id]);
+  bets[id] -= v; money += v;
+  if (!bets[id]) delete bets[id];
+  render();
+}
+function clearBets() {
+  if (rolling) return;
+  for (const k in bets) money += bets[k];
+  bets = {}; clearMarks(); render();
+}
+
+document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => {
+  document.querySelectorAll('.chip').forEach(x => x.classList.remove('active'));
+  c.classList.add('active'); chip = +c.dataset.v;
+}));
+
+// ---- Chế độ ----
+['p0','p1','p2'].forEach((pid, i) => {
+  const sel = $(pid);
+  SYMBOLS.forEach(s => sel.add(new Option(`${s.ico} ${s.name}`, s.id)));
+  sel.value = SYMBOLS[i].id;
+  sel.addEventListener('change', updateBadge);
+});
+$('randPick').onclick = () => randomResult().forEach((r, i) => $('p' + i).value = r);
+$('reroll').onclick = () => { nextResult = randomResult(); showPreview(); };
+
+document.querySelectorAll('input[name=mode]').forEach(r => r.addEventListener('change', () => {
+  mode = r.value;
+  $('pickers').style.display = mode === 'control' ? 'flex' : 'none';
+  $('preview').style.display = mode === 'predict' ? 'flex' : 'none';
+  $('hint').textContent = {
+    random: 'Xúc xắc lắc hoàn toàn ngẫu nhiên.',
+    control: 'Chọn 3 mặt bạn muốn — ván tới sẽ ra đúng như vậy.',
+    predict: 'Kết quả ván tới được lắc sẵn và hiện ra trước — đặt cược theo đó để thắng.',
+  }[mode];
+  if (mode === 'predict') { nextResult = nextResult || randomResult(); showPreview(); }
+  updateBadge();
+}));
+
+function showPreview() { $('nextRes').textContent = nextResult.map(id => sym(id).ico).join(' '); }
+function updateBadge() { $('badge').style.display = mode === 'random' ? 'none' : 'block'; }
+
+// ---- Lắc ----
+function getResult() {
+  if (mode === 'control') return [0,1,2].map(i => $('p' + i).value);
+  if (mode === 'predict') { const r = nextResult || randomResult(); nextResult = randomResult(); return r; }
+  return randomResult();
+}
+
+function roll() {
+  if (rolling) return;
+  if (!Object.keys(bets).length) { setMsg('Bạn chưa đặt cược!'); return; }
+  rolling = true; clearMarks(); $('roll').disabled = true;
+  const controlled = mode !== 'random';
+  const result = getResult();
+  const dice = [0,1,2].map(i => $('d' + i));
+  dice.forEach(d => d.classList.add('shake'));
+  setMsg('Đang lắc...');
+  const spin = setInterval(() => dice.forEach(d => d.textContent = SYMBOLS[Math.random()*6|0].ico), 80);
+
+  setTimeout(() => {
+    clearInterval(spin);
+    dice.forEach((d, i) => { d.classList.remove('shake'); d.textContent = sym(result[i]).ico; });
+    settle(result, controlled);
+    if (mode === 'predict') showPreview();
+    rolling = false; $('roll').disabled = false;
+  }, 1500);
+}
+
+function settle(result, controlled) {
+  let totalBet = 0, payout = 0;
+  for (const id in bets) {
+    const n = result.filter(r => r === id).length;
+    totalBet += bets[id];
+    if (n > 0) payout += bets[id] * (n + 1); // trả lại tiền cược + thưởng n lần
+  }
+  money += payout;
+  const net = payout - totalBet;
+  setMsg(net > 0 ? `🎉 Thắng ${net} xu!` : net < 0 ? `😢 Thua ${-net} xu` : 'Hoà vốn');
+
+  document.querySelectorAll('.cell').forEach(c => {
+    const hit = result.includes(c.dataset.id);
+    if (hit) c.classList.add('win'); else if (bets[c.dataset.id]) c.classList.add('lose');
+  });
+  result.forEach(r => counts[r]++);
+  history.unshift({ result, controlled });
+  history = history.slice(0, 20);
+  lastBets = { ...bets };
+  bets = {};
+  render(true);
+  if (money <= 0) setMsg('💸 Hết xu! Bấm “Chơi lại từ đầu”.');
+}
+
+// ---- Hiển thị ----
+function setMsg(t) { $('msg').textContent = t; }
+function clearMarks() { document.querySelectorAll('.cell').forEach(c => c.classList.remove('win', 'lose')); }
+function render() {
+  $('money').textContent = money;
+  document.querySelectorAll('.cell').forEach(c => {
+    const b = c.querySelector('.bet'), v = bets[c.dataset.id];
+    b.style.display = v ? 'block' : 'none'; b.textContent = v || '';
+  });
+  $('history').innerHTML = history.length
+    ? history.map(h => `<span class="${h.controlled ? 'ctl' : ''}">${h.result.map(r => sym(r).ico).join('')}</span>`).join('')
+    : '<em style="font-size:14px;opacity:.7">Chưa có ván nào</em>';
+  $('stats').innerHTML = SYMBOLS.map(s => `<div>${s.ico}<br>${counts[s.id]}</div>`).join('');
+}
+
+$('roll').onclick = roll;
+$('clear').onclick = clearBets;
+$('rebet').onclick = () => {
+  if (rolling) return;
+  clearBets();
+  const need = Object.values(lastBets).reduce((a, b) => a + b, 0);
+  if (!need) { setMsg('Chưa có ván trước để cược lại.'); return; }
+  if (need > money) { setMsg('Không đủ xu để cược lại.'); return; }
+  bets = { ...lastBets }; money -= need; render();
+};
+$('reset').onclick = () => {
+  if (rolling) return;
+  money = START_MONEY; bets = {}; lastBets = {}; history = [];
+  counts = Object.fromEntries(SYMBOLS.map(s => [s.id, 0]));
+  clearMarks(); [0,1,2].forEach(i => $('d' + i).textContent = '❓');
+  setMsg('Hãy đặt cược!'); render();
+};
+document.addEventListener('keydown', e => { if (e.code === 'Space' && e.target === document.body) { e.preventDefault(); roll(); } });
+
+render();
+</script>
+</body>
+</html>
