@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Bầu Cua Tôm Cá</title>
+<style>
+  :root { --red:#b3121b; --red-dark:#7a0b11; --gold:#f5c542; --gold-dark:#c9971c; --cream:#fff6dc; --ink:#2b1a0e; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; min-height:100vh; font-family:"Segoe UI",system-ui,sans-serif;
+    background:radial-gradient(circle at top,#d4232d,var(--red-dark) 70%); color:var(--cream);
+    display:flex; flex-direction:column; align-items:center; padding:16px; user-select:none; -webkit-user-select:none; }
+  .wrap { width:100%; max-width:720px; }
+  h1 { text-align:center; margin:4px 0 14px; color:var(--gold); text-shadow:2px 2px 0 var(--red-dark); cursor:default; }
+
+  .bowl { position:relative; height:190px; margin-bottom:14px; }
+  .plate { position:absolute; inset:0; background:var(--cream); border-radius:50%/40%; border:6px solid var(--gold-dark);
+    display:flex; align-items:center; justify-content:center; gap:14px; }
+  .die { width:84px; height:84px; background:#fff; border-radius:14px; display:flex; align-items:center; justify-content:center;
+    font-size:52px; box-shadow:0 4px 0 #bbb,0 6px 12px rgba(0,0,0,.3); }
+  .lid { position:absolute; left:8%; right:8%; top:-6px; bottom:16px; border-radius:50% 50% 45% 45%;
+    background:radial-gradient(circle at 35% 30%,#e9473f,#8c0d14 75%); border:5px solid var(--gold-dark);
+    display:flex; align-items:center; justify-content:center; font-size:22px; font-weight:700; color:var(--gold);
+    transition:transform .7s cubic-bezier(.4,1.4,.6,1), opacity .5s; cursor:pointer; }
+  .lid.open { transform:translateY(-150px) rotate(-14deg); opacity:0; pointer-events:none; }
+  .lid.shake { animation:shake .11s infinite; }
+  @keyframes shake { 0%{transform:translate(-6px,-3px) rotate(-4deg)} 50%{transform:translate(6px,3px) rotate(4deg)} 100%{transform:translate(-6px,-3px) rotate(-4deg)} }
+
+  .msg { text-align:center; min-height:28px; font-size:19px; font-weight:600; margin-bottom:12px; }
+  .board { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:14px; }
+  .cell { background:var(--cream); color:var(--ink); border-radius:14px; padding:10px 6px; text-align:center;
+    border:4px solid var(--gold-dark); cursor:pointer; transition:transform .1s; }
+  .cell:active { transform:scale(.97); }
+  .cell .ico { font-size:52px; line-height:1.1; } .cell .name { font-weight:700; font-size:17px; }
+  .cell.pick { border-color:#1565c0; box-shadow:0 0 0 4px #64b5f6; }
+  .cell.win { border-color:#2e7d32; box-shadow:0 0 0 4px #66bb6a; }
+
+  .actions { display:flex; gap:10px; justify-content:center; margin-bottom:14px; flex-wrap:wrap; }
+  .btn { border:none; border-radius:10px; padding:13px 24px; font-size:17px; font-weight:700; cursor:pointer; }
+  .btn-main { background:var(--gold); color:var(--red-dark); box-shadow:0 4px 0 var(--gold-dark); }
+  .btn-main:disabled { opacity:.5; }
+  .btn-sec { background:rgba(255,255,255,.15); color:#fff; }
+  .history { display:flex; flex-wrap:wrap; gap:6px; font-size:22px; justify-content:center; min-height:30px; }
+  .history span { background:rgba(255,255,255,.12); border-radius:8px; padding:2px 6px; }
+  footer { text-align:center; font-size:12px; opacity:.55; margin-top:18px; padding:8px; }
+
+  /* Dấu hiệu bí mật: chấm nhỏ gần như không thấy */
+  #tell { position:fixed; bottom:4px; right:6px; font-size:10px; color:rgba(255,255,255,.18); pointer-events:none; }
+
+  /* Bảng điều khiển bí mật */
+  #secret { position:fixed; inset:0; background:rgba(0,0,0,.85); display:none; align-items:center; justify-content:center; z-index:9; }
+  #secret .box { background:#222; border-radius:14px; padding:16px; width:min(92vw,420px); color:#eee; }
+  #secret h3 { margin:0 0 10px; font-size:16px; }
+  #secret .row { display:flex; gap:8px; margin-bottom:10px; }
+  #secret select { flex:1; font-size:18px; padding:6px; border-radius:8px; }
+  #secret label { display:block; margin:6px 0; }
+  #secret .small { font-size:12px; opacity:.7; line-height:1.5; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 id="title">🎲 Bầu Cua Tôm Cá 🎲</h1>
+
+  <div class="bowl" id="bowl">
+    <div class="plate"><div class="die" id="d0">❓</div><div class="die" id="d1">❓</div><div class="die" id="d2">❓</div></div>
+    <div class="lid" id="lid">BẦU CUA</div>
+  </div>
+
+  <div class="msg" id="msg">Mời bạn chọn một con vật!</div>
+  <div class="board" id="board"></div>
+
+  <div class="actions">
+    <button class="btn btn-main" id="roll">🥣 Lắc</button>
+    <button class="btn btn-sec" id="open">Mở bát</button>
+  </div>
+
+  <div class="history" id="history"></div>
+  <footer id="foot">Bầu Cua Tôm Cá · chúc mừng năm mới</footer>
+</div>
+<div id="tell"></div>
+
+<div id="secret">
+  <div class="box">
+    <h3>Kết quả ván tới</h3>
+    <label><input type="radio" name="m" value="random" checked> Ngẫu nhiên</label>
+    <label><input type="radio" name="m" value="force"> Ép ra đúng:</label>
+    <div class="row"><select id="f0"></select><select id="f1"></select><select id="f2"></select></div>
+    <label><input type="checkbox" id="sticky"> Giữ nguyên cho mọi ván (nếu bỏ chọn: chỉ áp dụng 1 ván)</label>
+    <p class="small">Phím tắt bí mật:<br>
+      • Chạm 3 lần vào tiêu đề → mở bảng này.<br>
+      • Giữ 1 giây trên một ô con vật → thêm con đó vào kết quả ván tới (tối đa 3, phần còn lại ngẫu nhiên).<br>
+      • Giữ 1 giây vào dòng chữ cuối trang → hiện kết quả ván tới trong 1,5 giây.<br>
+      • Chấm mờ góc phải dưới = số mặt đang được ép.</p>
+    <div class="row"><button class="btn btn-main" id="sOk" style="flex:1">Đóng</button></div>
+  </div>
+</div>
+
+<script>
+const S = [
+  {id:'nai',name:'Nai',ico:'🦌'},{id:'bau',name:'Bầu',ico:'🎃'},{id:'ga',name:'Gà',ico:'🐓'},
+  {id:'ca',name:'Cá',ico:'🐟'},{id:'cua',name:'Cua',ico:'🦀'},{id:'tom',name:'Tôm',ico:'🦐'},
+];
+const $ = id => document.getElementById(id);
+const sym = id => S.find(s => s.id === id);
+const rnd = () => S[crypto.getRandomValues(new Uint32Array(1))[0] % 6].id;
+
+let queue = [];        // mặt bị ép bằng thao tác giữ ô
+let forceMode = 'random';
+let pending = null;    // kết quả đã định cho ván tới (để xem trước khớp với thực tế)
+let picked = null, rolling = false, covered = false, history = [];
+
+// Kết quả ván tới: ưu tiên bảng bí mật, rồi hàng đợi, phần thiếu thì ngẫu nhiên
+function planNext() {
+  if (pending) return pending;
+  let r;
+  if (forceMode === 'force') r = [0,1,2].map(i => $('f'+i).value);
+  else r = [...queue, rnd(), rnd(), rnd()].slice(0, 3);
+  // xáo vị trí để trông tự nhiên
+  for (let i = 2; i > 0; i--) { const j = Math.random()*(i+1)|0; [r[i], r[j]] = [r[j], r[i]]; }
+  return pending = r;
+}
+function consume() {
+  const r = planNext(); pending = null; queue = [];
+  if (forceMode === 'force' && !$('sticky').checked) { forceMode = 'random'; document.querySelector('input[name=m][value=random]').checked = true; }
+  updateTell(); return r;
+}
+function updateTell() { const n = forceMode === 'force' ? 3 : queue.length; $('tell').textContent = n ? '·'.repeat(n) : ''; }
+function invalidate() { pending = null; updateTell(); }
+
+// Giữ lâu (long-press) tiện cho cả cảm ứng và chuột
+function onHold(el, ms, fn, onTap) {
+  let t = null, fired = false;
+  const start = e => { fired = false; t = setTimeout(() => { fired = true; fn(); }, ms); };
+  const end = () => { clearTimeout(t); if (!fired && onTap) onTap(); };
+  el.addEventListener('pointerdown', start);
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointerleave', () => clearTimeout(t));
+  el.addEventListener('contextmenu', e => e.preventDefault());
+}
+
+// Bàn
+S.forEach(s => {
+  const el = document.createElement('div');
+  el.className = 'cell'; el.dataset.id = s.id;
+  el.innerHTML = `<div class="ico">${s.ico}</div><div class="name">${s.name}</div>`;
+  onHold(el, 1000,
+    () => { if (queue.length < 3) { queue.push(s.id); invalidate(); if (navigator.vibrate) navigator.vibrate(15); } },
+    () => { if (rolling) return; picked = s.id; clearMarks(); el.classList.add('pick'); $('msg').textContent = `Bạn đã chọn ${s.ico} ${s.name}`; });
+  $('board').appendChild(el);
+});
+function clearMarks() { document.querySelectorAll('.cell').forEach(c => c.classList.remove('pick','win')); }
+
+// Bảng bí mật: chạm 3 lần vào tiêu đề
+let taps = 0, tapT;
+$('title').addEventListener('click', () => {
+  taps++; clearTimeout(tapT); tapT = setTimeout(() => taps = 0, 600);
+  if (taps >= 3) { taps = 0; $('secret').style.display = 'flex'; }
+});
+['f0','f1','f2'].forEach((id, i) => { S.forEach(s => $(id).add(new Option(`${s.ico} ${s.name}`, s.id))); $(id).value = S[i].id; $(id).onchange = invalidate; });
+document.querySelectorAll('input[name=m]').forEach(r => r.onchange = () => { forceMode = r.value; invalidate(); });
+$('sOk').onclick = () => { $('secret').style.display = 'none'; };
+
+// Xem trước bí mật: giữ dòng chữ cuối trang
+const footText = $('foot').textContent;
+onHold($('foot'), 1000, () => {
+  $('foot').textContent = planNext().map(id => sym(id).ico).join(' ');
+  setTimeout(() => $('foot').textContent = footText, 1500);
+});
+
+// Lắc & mở bát
+function roll() {
+  if (rolling) return;
+  rolling = true; $('roll').disabled = true;
+  $('lid').classList.remove('open'); covered = true;
+  document.querySelectorAll('.cell').forEach(c => c.classList.remove('win'));
+  $('lid').classList.add('shake'); $('msg').textContent = 'Đang lắc...';
+  setTimeout(() => {
+    const r = consume();
+    r.forEach((id, i) => $('d'+i).textContent = sym(id).ico);
+    $('lid').classList.remove('shake');
+    $('msg').textContent = 'Mời mở bát!';
+    rolling = false; $('roll').disabled = false;
+    history.unshift(r); history = history.slice(0, 15);
+  }, 1600);
+}
+function openLid() {
+  if (rolling || !covered) return;
+  covered = false; $('lid').classList.add('open');
+  const r = history[0];
+  document.querySelectorAll('.cell').forEach(c => { if (r.includes(c.dataset.id)) c.classList.add('win'); });
+  const n = picked ? r.filter(x => x === picked).length : 0;
+  $('msg').textContent = picked ? (n ? `🎉 ${sym(picked).ico} ra ${n} con!` : `${sym(picked).ico} không ra rồi!`) : 'Kết quả đây!';
+  $('history').innerHTML = history.map(h => `<span>${h.map(id => sym(id).ico).join('')}</span>`).join('');
+}
+$('roll').onclick = roll;
+$('open').onclick = openLid;
+$('lid').onclick = openLid;
+</script>
+</body>
+</html>
