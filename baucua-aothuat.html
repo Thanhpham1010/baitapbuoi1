@@ -62,9 +62,12 @@
   .pad { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
   .pad button { font-size:24px; padding:14px 0; border-radius:12px; border:none; background:#3a3a3a; color:#fff; }
   #secret .small { font-size:12px; opacity:.7; line-height:1.5; }
+  #snd { position:fixed; top:8px; right:8px; z-index:6; width:40px; height:40px; border-radius:50%; border:none;
+    background:rgba(0,0,0,.25); color:#fff; font-size:20px; cursor:pointer; }
 </style>
 </head>
 <body>
+<button id="snd" aria-label="Âm thanh">🔊</button>
 <div class="wrap">
   <h1 id="title">🎲 Bầu Cua Tôm Cá 🎲</h1>
 
@@ -123,6 +126,80 @@
 </div>
 
 <script>
+// ===== Âm thanh (tự tổng hợp bằng Web Audio, không cần file âm thanh) =====
+const SFX = (() => {
+  let ctx = null, noiseBuf = null;
+  let on = localStorage.getItem('bc_sound') !== 'off';
+  function init() {
+    if (!ctx) {
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 0.5, ctx.sampleRate);
+      const d = noiseBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    if (ctx.state === 'suspended') ctx.resume();
+    return ctx;
+  }
+  // Tiếng xúc xắc gõ vào bát sứ: tiếng ồn ngắn qua bộ lọc dải cao
+  function click(t, vol = 0.5) {
+    const src = ctx.createBufferSource(); src.buffer = noiseBuf;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass';
+    bp.frequency.value = 1800 + Math.random() * 2600; bp.Q.value = 6 + Math.random() * 6;
+    const g = ctx.createGain(); const dur = 0.03 + Math.random() * 0.04;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    src.connect(bp).connect(g).connect(ctx.destination);
+    src.start(t, Math.random() * 0.4, dur + 0.01);
+  }
+  // Tiếng bát chạm đĩa: âm trầm ngắn
+  function thump(t, vol = 0.35) {
+    const o = ctx.createOscillator(); o.type = 'sine';
+    o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(55, t + 0.09);
+    const g = ctx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+    o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.13);
+  }
+  function tone(t, f, dur, vol = 0.18, type = 'triangle') {
+    const o = ctx.createOscillator(); o.type = type; o.frequency.value = f;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + dur + 0.02);
+  }
+  function whoosh(t) {
+    const src = ctx.createBufferSource(); src.buffer = noiseBuf;
+    const lp = ctx.createBiquadFilter(); lp.type = 'bandpass'; lp.Q.value = 1.2;
+    lp.frequency.setValueAtTime(400, t); lp.frequency.exponentialRampToValueAtTime(3000, t + 0.35);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.25, t + 0.12); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
+    src.connect(lp).connect(g).connect(ctx.destination); src.start(t, 0, 0.42);
+  }
+  return {
+    get on() { return on; },
+    toggle() { on = !on; localStorage.setItem('bc_sound', on ? 'on' : 'off'); if (on) init(); return on; },
+    unlock() { if (on) init(); },
+    // Lắc bát trong `sec` giây: mỗi nhịp lắc có 1 tiếng bát + vài tiếng xúc xắc va nhau, cuối cùng xúc xắc lăn rồi dừng
+    shake(sec = 1.6) {
+      if (!on) return; init();
+      const t0 = ctx.currentTime + 0.02, step = 0.11, beats = Math.floor((sec - 0.25) / step);
+      for (let b = 0; b < beats; b++) {
+        const t = t0 + b * step;
+        thump(t, 0.25 + Math.random() * 0.15);
+        const n = 3 + (Math.random() * 3 | 0);
+        for (let k = 0; k < n; k++) click(t + Math.random() * step, 0.25 + Math.random() * 0.35);
+      }
+      const end = t0 + beats * step;
+      thump(end, 0.45);
+      [0.03, 0.08, 0.14, 0.21, 0.29].forEach((d, i) => click(end + d, 0.5 / (i + 1)));
+    },
+    reveal() { if (!on) return; init(); whoosh(ctx.currentTime); },
+    win() { if (!on) return; init(); const t = ctx.currentTime + 0.25; [523, 659, 784, 1047].forEach((f, i) => tone(t + i * 0.09, f, 0.35)); },
+    lose() { if (!on) return; init(); const t = ctx.currentTime + 0.25; tone(t, 330, 0.25, 0.15); tone(t + 0.2, 247, 0.45, 0.15); },
+  };
+})();
+
+const sndBtn = document.getElementById('snd');
+sndBtn.textContent = SFX.on ? '🔊' : '🔇';
+sndBtn.onclick = () => { sndBtn.textContent = SFX.toggle() ? '🔊' : '🔇'; };
+document.addEventListener('pointerdown', () => SFX.unlock(), { once: true });
+
 const S = [
   {id:'nai',name:'Nai',ico:'🦌'},{id:'bau',name:'Bầu',ico:'🎃'},{id:'ga',name:'Gà',ico:'🐓'},
   {id:'ca',name:'Cá',ico:'🐟'},{id:'cua',name:'Cua',ico:'🦀'},{id:'tom',name:'Tôm',ico:'🦐'},
@@ -249,7 +326,7 @@ function roll() {
   rolling = true; $('roll').disabled = true;
   $('lid').classList.remove('open'); covered = true;
   document.querySelectorAll('.cell').forEach(c => c.classList.remove('win'));
-  $('lid').classList.add('shake'); $('msg').textContent = 'Đang lắc...';
+  $('lid').classList.add('shake'); SFX.shake(1.6); $('msg').textContent = 'Đang lắc...';
   setTimeout(() => {
     const r = consume();
     r.forEach((id, i) => $('d'+i).textContent = sym(id).ico);
@@ -261,7 +338,8 @@ function roll() {
 }
 function openLid() {
   if (rolling || !covered) return;
-  covered = false; $('lid').classList.add('open');
+  covered = false; $('lid').classList.add('open'); SFX.reveal();
+  if (picked) { (history[0].includes(picked) ? SFX.win : SFX.lose)(); }
   const r = history[0];
   document.querySelectorAll('.cell').forEach(c => { if (r.includes(c.dataset.id)) c.classList.add('win'); });
   const n = picked ? r.filter(x => x === picked).length : 0;
