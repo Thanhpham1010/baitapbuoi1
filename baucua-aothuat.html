@@ -48,12 +48,19 @@
   #tell { position:fixed; bottom:4px; right:6px; font-size:10px; color:rgba(255,255,255,.18); pointer-events:none; }
 
   /* Bảng điều khiển bí mật */
-  #secret { position:fixed; inset:0; background:rgba(0,0,0,.85); display:none; align-items:center; justify-content:center; z-index:9; }
-  #secret .box { background:#222; border-radius:14px; padding:16px; width:min(92vw,420px); color:#eee; }
-  #secret h3 { margin:0 0 10px; font-size:16px; }
+  #hotspot { position:fixed; top:0; left:0; width:70px; height:70px; z-index:5; }
+  .overlay { position:fixed; inset:0; background:rgba(0,0,0,.85); display:none; align-items:center; justify-content:center; z-index:9; }
+  #secret .box { max-height:92vh; overflow:auto; }
+  #secret hr { border:none; border-top:1px solid #444; margin:12px 0; }
+  .overlay .box { background:#222; border-radius:14px; padding:16px; width:min(92vw,420px); color:#eee; }
+  .overlay h3 { margin:0 0 10px; font-size:16px; }
   #secret .row { display:flex; gap:8px; margin-bottom:10px; }
   #secret select { flex:1; font-size:18px; padding:6px; border-radius:8px; }
   #secret label { display:block; margin:6px 0; }
+  .pindots { font-size:26px; letter-spacing:8px; min-height:36px; margin-bottom:10px; }
+  .pindots.bad { animation:shake .1s 4; }
+  .pad { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+  .pad button { font-size:24px; padding:14px 0; border-radius:12px; border:none; background:#3a3a3a; color:#fff; }
   #secret .small { font-size:12px; opacity:.7; line-height:1.5; }
 </style>
 </head>
@@ -79,18 +86,38 @@
 </div>
 <div id="tell"></div>
 
-<div id="secret">
+<!-- Vùng chạm vô hình ở góc trên bên trái: giữ 2 giây -->
+<div id="hotspot"></div>
+
+<!-- Màn hình mã PIN (trông như khoá cài đặt bình thường) -->
+<div id="pin" class="overlay">
+  <div class="box" style="text-align:center">
+    <h3>🔒 Cài đặt</h3>
+    <div id="pinDots" class="pindots"></div>
+    <div class="pad" id="pad"></div>
+  </div>
+</div>
+
+<div id="secret" class="overlay">
   <div class="box">
     <h3>Kết quả ván tới</h3>
     <label><input type="radio" name="m" value="random" checked> Ngẫu nhiên</label>
     <label><input type="radio" name="m" value="force"> Ép ra đúng:</label>
     <div class="row"><select id="f0"></select><select id="f1"></select><select id="f2"></select></div>
-    <label><input type="checkbox" id="sticky"> Giữ nguyên cho mọi ván (nếu bỏ chọn: chỉ áp dụng 1 ván)</label>
-    <p class="small">Phím tắt bí mật:<br>
-      • Chạm 3 lần vào tiêu đề → mở bảng này.<br>
-      • Giữ 1 giây trên một ô con vật → thêm con đó vào kết quả ván tới (tối đa 3, phần còn lại ngẫu nhiên).<br>
-      • Giữ 1 giây vào dòng chữ cuối trang → hiện kết quả ván tới trong 1,5 giây.<br>
-      • Chấm mờ góc phải dưới = số mặt đang được ép.</p>
+    <label><input type="checkbox" id="sticky"> Giữ nguyên cho mọi ván (bỏ chọn: chỉ áp dụng 1 ván)</label>
+    <hr>
+    <h3>Phím tắt trên màn hình chính</h3>
+    <label><input type="checkbox" id="optHold"> Giữ 1 giây trên ô con vật → ép con đó vào ván tới</label>
+    <label><input type="checkbox" id="optPeek"> Giữ 1,5 giây dòng chữ cuối trang → xem trước kết quả</label>
+    <label><input type="checkbox" id="optTell"> Hiện chấm mờ góc phải dưới (số mặt đang ép)</label>
+    <hr>
+    <h3>Đổi mã PIN</h3>
+    <div class="row"><input id="newPin" inputmode="numeric" maxlength="6" placeholder="4–6 chữ số" style="flex:1;font-size:18px;padding:6px;border-radius:8px">
+      <button class="btn btn-sec" id="savePin" style="padding:6px 14px">Lưu</button></div>
+    <p class="small" id="pinNote"></p>
+    <p class="small">Mở lại cửa sổ này: giữ ngón tay 2 giây ở góc trên bên trái màn hình rồi nhập mã PIN.
+      Nhập sai thì màn hình mã tự đóng như không có gì. Cửa sổ tự đóng sau 30 giây không thao tác
+      hoặc khi chuyển sang ứng dụng khác. Cài đặt được lưu lại trên máy.</p>
     <div class="row"><button class="btn btn-main" id="sOk" style="flex:1">Đóng</button></div>
   </div>
 </div>
@@ -104,8 +131,13 @@ const $ = id => document.getElementById(id);
 const sym = id => S.find(s => s.id === id);
 const rnd = () => S[crypto.getRandomValues(new Uint32Array(1))[0] % 6].id;
 
+const CFG_KEY = 'bc_cfg_v1';
+const cfg = Object.assign({ pin:'2468', hold:true, peek:true, tell:true, mode:'random', f:['nai','bau','ga'], sticky:false },
+  JSON.parse(localStorage.getItem(CFG_KEY) || '{}'));
+const save = () => localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
+
 let queue = [];        // mặt bị ép bằng thao tác giữ ô
-let forceMode = 'random';
+let forceMode = cfg.mode;
 let pending = null;    // kết quả đã định cho ván tới (để xem trước khớp với thực tế)
 let picked = null, rolling = false, covered = false, history = [];
 
@@ -121,10 +153,10 @@ function planNext() {
 }
 function consume() {
   const r = planNext(); pending = null; queue = [];
-  if (forceMode === 'force' && !$('sticky').checked) { forceMode = 'random'; document.querySelector('input[name=m][value=random]').checked = true; }
+  if (forceMode === 'force' && !cfg.sticky) { forceMode = cfg.mode = 'random'; save(); }
   updateTell(); return r;
 }
-function updateTell() { const n = forceMode === 'force' ? 3 : queue.length; $('tell').textContent = n ? '·'.repeat(n) : ''; }
+function updateTell() { const n = forceMode === 'force' ? 3 : queue.length; $('tell').textContent = (n && cfg.tell) ? '·'.repeat(n) : ''; }
 function invalidate() { pending = null; updateTell(); }
 
 // Giữ lâu (long-press) tiện cho cả cảm ứng và chuột
@@ -144,25 +176,69 @@ S.forEach(s => {
   el.className = 'cell'; el.dataset.id = s.id;
   el.innerHTML = `<div class="ico">${s.ico}</div><div class="name">${s.name}</div>`;
   onHold(el, 1000,
-    () => { if (queue.length < 3) { queue.push(s.id); invalidate(); if (navigator.vibrate) navigator.vibrate(15); } },
+    () => { if (cfg.hold && queue.length < 3) { queue.push(s.id); invalidate(); if (navigator.vibrate) navigator.vibrate(15); } },
     () => { if (rolling) return; picked = s.id; clearMarks(); el.classList.add('pick'); $('msg').textContent = `Bạn đã chọn ${s.ico} ${s.name}`; });
   $('board').appendChild(el);
 });
 function clearMarks() { document.querySelectorAll('.cell').forEach(c => c.classList.remove('pick','win')); }
 
-// Bảng bí mật: chạm 3 lần vào tiêu đề
-let taps = 0, tapT;
-$('title').addEventListener('click', () => {
-  taps++; clearTimeout(tapT); tapT = setTimeout(() => taps = 0, 600);
-  if (taps >= 3) { taps = 0; $('secret').style.display = 'flex'; }
+// ===== Cửa sổ bí mật =====
+// Bước 1: giữ 2 giây ở góc trên bên trái (vùng vô hình) → màn hình PIN
+onHold($('hotspot'), 2000, () => openPin());
+// Bước 2: nhập đúng PIN → cửa sổ cấu hình. Sai → đóng lặng lẽ.
+let entered = '';
+const keys = ['1','2','3','4','5','6','7','8','9','✕','0','⌫'];
+keys.forEach(k => {
+  const b = document.createElement('button'); b.textContent = k;
+  b.onclick = () => {
+    if (k === '✕') return closeAll();
+    if (k === '⌫') entered = entered.slice(0, -1); else entered += k;
+    $('pinDots').textContent = '•'.repeat(entered.length);
+    if (entered.length >= cfg.pin.length) {
+      if (entered === cfg.pin) { $('pin').style.display = 'none'; openSecret(); }
+      else { $('pinDots').classList.add('bad'); setTimeout(closeAll, 450); }
+    }
+    bump();
+  };
+  $('pad').appendChild(b);
 });
-['f0','f1','f2'].forEach((id, i) => { S.forEach(s => $(id).add(new Option(`${s.ico} ${s.name}`, s.id))); $(id).value = S[i].id; $(id).onchange = invalidate; });
-document.querySelectorAll('input[name=m]').forEach(r => r.onchange = () => { forceMode = r.value; invalidate(); });
-$('sOk').onclick = () => { $('secret').style.display = 'none'; };
+function openPin() { entered = ''; $('pinDots').textContent = ''; $('pinDots').classList.remove('bad'); $('pin').style.display = 'flex'; bump(); }
+function openSecret() {
+  document.querySelector(`input[name=m][value=${forceMode}]`).checked = true;
+  [0,1,2].forEach(i => $('f'+i).value = cfg.f[i]);
+  $('sticky').checked = cfg.sticky; $('optHold').checked = cfg.hold; $('optPeek').checked = cfg.peek; $('optTell').checked = cfg.tell;
+  $('newPin').value = ''; $('pinNote').textContent = '';
+  $('secret').style.display = 'flex'; bump();
+}
+function closeAll() { $('pin').style.display = 'none'; $('secret').style.display = 'none'; entered = ''; clearTimeout(idleT); }
+// Tự đóng khi không thao tác 30 giây hoặc khi rời ứng dụng
+let idleT;
+function bump() { clearTimeout(idleT); idleT = setTimeout(closeAll, 30000); }
+['pointerdown','keydown','change'].forEach(ev => $('secret').addEventListener(ev, bump));
+document.addEventListener('visibilitychange', () => { if (document.hidden) closeAll(); });
+
+['f0','f1','f2'].forEach((id, i) => {
+  S.forEach(s => $(id).add(new Option(`${s.ico} ${s.name}`, s.id)));
+  $(id).value = cfg.f[i];
+  $(id).onchange = () => { cfg.f[i] = $(id).value; save(); invalidate(); };
+});
+document.querySelectorAll('input[name=m]').forEach(r => r.onchange = () => { forceMode = cfg.mode = r.value; save(); invalidate(); });
+$('sticky').onchange = e => { cfg.sticky = e.target.checked; save(); };
+$('optHold').onchange = e => { cfg.hold = e.target.checked; save(); };
+$('optPeek').onchange = e => { cfg.peek = e.target.checked; save(); };
+$('optTell').onchange = e => { cfg.tell = e.target.checked; save(); updateTell(); };
+$('savePin').onclick = () => {
+  const v = $('newPin').value.trim();
+  if (!/^\d{4,6}$/.test(v)) { $('pinNote').textContent = 'Mã PIN phải gồm 4–6 chữ số.'; return; }
+  cfg.pin = v; save(); $('newPin').value = ''; $('pinNote').textContent = '✔ Đã lưu mã PIN mới.';
+};
+$('sOk').onclick = closeAll;
+updateTell();
 
 // Xem trước bí mật: giữ dòng chữ cuối trang
 const footText = $('foot').textContent;
-onHold($('foot'), 1000, () => {
+onHold($('foot'), 1500, () => {
+  if (!cfg.peek) return;
   $('foot').textContent = planNext().map(id => sym(id).ico).join(' ');
   setTimeout(() => $('foot').textContent = footText, 1500);
 });
