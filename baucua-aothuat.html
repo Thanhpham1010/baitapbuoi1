@@ -114,6 +114,14 @@
     <label><input type="checkbox" id="optPeek"> Giữ 1,5 giây dòng chữ cuối trang → xem trước kết quả</label>
     <label><input type="checkbox" id="optTell"> Hiện chấm mờ góc phải dưới (số mặt đang ép)</label>
     <hr>
+    <h3>Điều khiển từ xa</h3>
+    <label><input type="checkbox" id="optRemote"> Cho phép máy khác điều khiển</label>
+    <p style="margin:6px 0">Mã phòng: <b id="roomCode" style="font-size:20px;letter-spacing:2px"></b>
+      <button class="btn btn-sec" id="newRoom" style="padding:4px 10px;font-size:13px">Đổi mã</button></p>
+    <p class="small">Trạng thái: <span id="rStatus">—</span></p>
+    <p class="small">Trên máy điều khiển, mở trang <b>dieukhien.html</b> rồi nhập mã phòng và mã PIN của máy này.
+      Muốn khán giả không thể chạm nhầm thì bỏ chọn 3 phím tắt ở trên, chỉ điều khiển bằng máy kia.</p>
+    <hr>
     <h3>Đổi mã PIN</h3>
     <div class="row"><input id="newPin" inputmode="numeric" maxlength="6" placeholder="4–6 chữ số" style="flex:1;font-size:18px;padding:6px;border-radius:8px">
       <button class="btn btn-sec" id="savePin" style="padding:6px 14px">Lưu</button></div>
@@ -125,6 +133,7 @@
   </div>
 </div>
 
+<script src="peerjs.min.js"></script>
 <script>
 // ===== Âm thanh (tự tổng hợp bằng Web Audio, không cần file âm thanh) =====
 const SFX = (() => {
@@ -233,7 +242,11 @@ function consume() {
   if (forceMode === 'force' && !cfg.sticky) { forceMode = cfg.mode = 'random'; save(); }
   updateTell(); return r;
 }
-function updateTell() { const n = forceMode === 'force' ? 3 : queue.length; $('tell').textContent = (n && cfg.tell) ? '·'.repeat(n) : ''; }
+function updateTell() {
+  const n = forceMode === 'force' ? 3 : queue.length;
+  const linked = typeof remoteLinked === 'function' && remoteLinked();
+  $('tell').textContent = cfg.tell ? (linked ? '˚' : '') + '·'.repeat(n) : '';
+}
 function invalidate() { pending = null; updateTell(); }
 
 // Giữ lâu (long-press) tiện cho cả cảm ứng và chuột
@@ -349,6 +362,89 @@ function openLid() {
 $('roll').onclick = roll;
 $('open').onclick = openLid;
 $('lid').onclick = openLid;
+
+// ===== Điều khiển từ xa (kết nối trực tiếp 2 máy bằng WebRTC/PeerJS) =====
+const PEER_PREFIX = 'baucua-tx-';
+const VALID = new Set(S.map(x => x.id));
+function newRoom() {
+  const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  return Array.from(crypto.getRandomValues(new Uint32Array(8)), n => a[n % a.length]).join('');
+}
+if (!cfg.room) { cfg.room = newRoom(); save(); }
+if (cfg.remote === undefined) { cfg.remote = false; save(); }
+function peerOpts() { // ?peer=host:port để dùng máy chủ PeerJS riêng (tuỳ chọn)
+  const q = new URLSearchParams(location.search).get('peer'); if (!q) return {};
+  const [host, port] = q.split(':');
+  return { host, port: +port || 443, path: '/', secure: !(/^(localhost|127\.|192\.168\.|10\.)/.test(host)) && (+port || 443) === 443 };
+}
+var peer = null, conns = new Set(), retryT = null, lastSent = "";
+function remoteLinked() { return !!conns && conns.size > 0; }
+const R_TEXT = { off:'Đang tắt', nolib:'Thiếu file peerjs.min.js', connecting:'Đang kết nối máy chủ...', ready:'Sẵn sàng, chờ máy điều khiển', error:'Lỗi kết nối, đang thử lại...' };
+function setRStatus(k) {
+  $('rStatus').textContent = (k === 'ready' && conns.size) ? `✔ Đã kết nối ${conns.size} máy điều khiển` : R_TEXT[k];
+  updateTell();
+}
+function stopRemote() {
+  clearTimeout(retryT); conns.forEach(c => c.close()); conns.clear();
+  if (peer) { peer.destroy(); peer = null; }
+}
+function startRemote() {
+  stopRemote();
+  if (!cfg.remote) return setRStatus('off');
+  if (typeof Peer === 'undefined') return setRStatus('nolib');
+  setRStatus('connecting');
+  const me = peer = new Peer(PEER_PREFIX + cfg.room, peerOpts());
+  me.on('open', () => setRStatus('ready'));
+  me.on('connection', c => {
+    let authed = false;
+    c.on('data', m => {
+      if (!m || typeof m !== 'object') return;
+      if (m.t === 'hello') {
+        if (m.pin === cfg.pin) { authed = true; conns.add(c); lastSent = ''; pushState(true); setRStatus('ready'); }
+        else { c.send({ t:'denied' }); setTimeout(() => c.close(), 300); }
+        return;
+      }
+      if (authed) handleRemote(m);
+    });
+    c.on('close', () => { conns.delete(c); if (peer === me) setRStatus('ready'); });
+    c.on('error', () => conns.delete(c));
+  });
+  me.on('disconnected', () => { if (peer === me && !me.destroyed) { setRStatus('connecting'); retryT = setTimeout(() => me.reconnect(), 2000); } });
+  me.on('error', e => {
+    if (peer !== me || e.type === 'peer-unavailable') return;
+    setRStatus('error'); retryT = setTimeout(startRemote, e.type === 'unavailable-id' ? 3000 : 5000);
+  });
+}
+function handleRemote(m) {
+  switch (m.t) {
+    case 'set':
+      if (!Array.isArray(m.f) || m.f.length !== 3 || !m.f.every(x => VALID.has(x))) return;
+      forceMode = cfg.mode = m.mode === 'force' ? 'force' : 'random';
+      cfg.f = m.f.slice(); cfg.sticky = !!m.sticky; save();
+      [0,1,2].forEach(i => $('f'+i).value = cfg.f[i]);
+      queue = []; invalidate(); break;
+    case 'roll': roll(); break;
+    case 'open': openLid(); break;
+    case 'clearPick': picked = null; clearMarks(); $('msg').textContent = 'Mời bạn chọn một con vật!'; break;
+  }
+  pushState(true);
+}
+function pushState(force) {
+  if (!conns.size) return;
+  const st = { t:'state', mode: forceMode, f: cfg.f, sticky: cfg.sticky, queue, picked, rolling, covered,
+    next: rolling ? null : planNext(), last: history[0] || null };
+  const j = JSON.stringify(st);
+  if (!force && j === lastSent) return;
+  lastSent = j; conns.forEach(c => { try { c.send(st); } catch (e) {} });
+}
+setInterval(() => pushState(false), 300);
+
+$('roomCode').textContent = cfg.room;
+$('optRemote').onchange = e => { cfg.remote = e.target.checked; save(); startRemote(); };
+$('newRoom').onclick = () => { cfg.room = newRoom(); save(); $('roomCode').textContent = cfg.room; startRemote(); };
+const _openSecret = openSecret;
+openSecret = function () { $('optRemote').checked = cfg.remote; $('roomCode').textContent = cfg.room; _openSecret(); };
+startRemote();
 </script>
 </body>
 </html>

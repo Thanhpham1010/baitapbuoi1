@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#111111">
+<title>Ghi chú</title>
+<style>
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; background:#111; color:#ddd; font-family:"Segoe UI",system-ui,sans-serif; padding:12px; user-select:none; }
+  .wrap { max-width:480px; margin:0 auto; }
+  h2 { font-size:15px; margin:14px 0 8px; color:#999; font-weight:600; text-transform:uppercase; letter-spacing:.5px; }
+  .card { background:#1c1c1c; border-radius:14px; padding:12px; margin-bottom:10px; }
+  input { font-size:18px; padding:10px; border-radius:10px; border:1px solid #333; background:#000; color:#fff; width:100%; }
+  .row { display:flex; gap:8px; align-items:center; }
+  .btn { border:none; border-radius:12px; padding:14px 10px; font-size:16px; font-weight:700; cursor:pointer; flex:1; color:#fff; background:#333; }
+  .btn.pri { background:#2e7d32; } .btn.warn { background:#8c6d1f; } .btn.red { background:#8c1d1d; }
+  .btn:disabled { opacity:.4; }
+  #status { font-size:14px; padding:8px 12px; border-radius:10px; background:#222; margin-bottom:10px; }
+  #status.ok { background:#16361a; color:#8fe39a; } #status.bad { background:#3a1616; color:#f19a9a; }
+  .big { font-size:34px; letter-spacing:4px; }
+  .slots { display:flex; gap:8px; margin-bottom:10px; }
+  .slot { flex:1; height:70px; border-radius:12px; background:#000; border:3px solid #333; font-size:40px;
+    display:flex; align-items:center; justify-content:center; cursor:pointer; }
+  .slot.sel { border-color:#f5c542; }
+  .grid { display:grid; grid-template-columns:repeat(6,1fr); gap:6px; margin-bottom:10px; }
+  .grid button { font-size:30px; padding:8px 0; border-radius:10px; border:none; background:#2a2a2a; cursor:pointer; }
+  .kv { display:flex; justify-content:space-between; align-items:center; padding:6px 0; border-bottom:1px solid #262626; }
+  .kv:last-child { border:none; }
+  .kv b { font-size:26px; }
+  label { display:block; margin:12px 0 4px; font-size:15px; }
+  label input { width:auto; margin-right:8px; transform:scale(1.3); }
+  .small { font-size:12px; color:#777; line-height:1.5; }
+  #ctl { display:none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="status">Chưa kết nối</div>
+
+  <div class="card" id="login">
+    <h2>Kết nối máy biểu diễn</h2>
+    <div class="row" style="margin-bottom:8px"><input id="room" placeholder="Mã phòng (8 ký tự)" maxlength="8" autocapitalize="characters" autocomplete="off"></div>
+    <div class="row" style="margin-bottom:10px"><input id="pin" placeholder="Mã PIN" inputmode="numeric" type="password" maxlength="6"></div>
+    <div class="row"><button class="btn pri" id="connect">Kết nối</button></div>
+    <p class="small">Mã phòng và PIN xem trong cửa sổ bí mật của máy biểu diễn (giữ góc trên bên trái 2 giây → nhập PIN → mục "Điều khiển từ xa").</p>
+  </div>
+
+  <div id="ctl">
+    <div class="card">
+      <div class="kv"><span>Khán giả đã chọn</span><b id="vPicked">—</b></div>
+      <div class="kv"><span>Ván tới sẽ ra</span><b id="vNext">—</b></div>
+      <div class="kv"><span>Ván vừa rồi</span><b id="vLast">—</b></div>
+      <div class="kv"><span>Chế độ</span><span id="vMode">—</span></div>
+    </div>
+
+    <div class="card">
+      <h2>Đặt kết quả ván tới</h2>
+      <div class="slots" id="slots"></div>
+      <div class="grid" id="grid"></div>
+      <div class="row" style="margin-bottom:8px">
+        <button class="btn pri" id="apply">✔ Ép kết quả này</button>
+        <button class="btn" id="random">🎲 Ngẫu nhiên</button>
+      </div>
+      <div class="row"><button class="btn warn" id="usePick">Ép 3 con khán giả đã chọn</button></div>
+      <label><input type="checkbox" id="sticky"> Giữ cho mọi ván (bỏ chọn: chỉ 1 ván)</label>
+    </div>
+
+    <div class="card">
+      <h2>Bấm thay trên máy biểu diễn</h2>
+      <div class="row" style="margin-bottom:8px">
+        <button class="btn" id="roll">🥣 Lắc</button>
+        <button class="btn" id="open">Mở bát</button>
+      </div>
+      <div class="row"><button class="btn" id="clearPick">Xoá lựa chọn của khán giả</button></div>
+    </div>
+
+    <div class="row"><button class="btn red" id="logout">Ngắt kết nối</button></div>
+    <p class="small">Giữ màn hình máy này luôn sáng trong lúc biểu diễn. Nếu mất mạng, trang sẽ tự kết nối lại.</p>
+  </div>
+</div>
+
+<script src="peerjs.min.js"></script>
+<script>
+const S = [
+  {id:'nai',ico:'🦌'},{id:'bau',ico:'🎃'},{id:'ga',ico:'🐓'},
+  {id:'ca',ico:'🐟'},{id:'cua',ico:'🦀'},{id:'tom',ico:'🦐'},
+];
+const ico = id => (S.find(s => s.id === id) || {}).ico || '❓';
+const $ = id => document.getElementById(id);
+const PEER_PREFIX = 'baucua-tx-';
+const SAVE_KEY = 'bc_remote_v1';
+
+let saved = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}');
+$('room').value = saved.room || ''; $('pin').value = saved.pin || '';
+let peer = null, conn = null, want = false, retryT = null, state = null;
+let slots = ['nai','bau','ga'], sel = 0;
+
+function peerOpts() {
+  const q = new URLSearchParams(location.search).get('peer'); if (!q) return {};
+  const [host, port] = q.split(':');
+  return { host, port: +port || 443, path: '/', secure: !(/^(localhost|127\.|192\.168\.|10\.)/.test(host)) && (+port || 443) === 443 };
+}
+function setStatus(t, cls) { $('status').textContent = t; $('status').className = cls || ''; }
+function showCtl(on) { $('ctl').style.display = on ? 'block' : 'none'; $('login').style.display = on ? 'none' : 'block'; }
+
+function connect() {
+  const room = $('room').value.trim().toUpperCase(), pin = $('pin').value.trim();
+  if (room.length !== 8 || !pin) { setStatus('Nhập đủ mã phòng (8 ký tự) và PIN', 'bad'); return; }
+  if (typeof Peer === 'undefined') { setStatus('Thiếu file peerjs.min.js cạnh trang này', 'bad'); return; }
+  saved = { room, pin }; localStorage.setItem(SAVE_KEY, JSON.stringify(saved));
+  want = true; open();
+}
+function cleanup() {
+  clearTimeout(retryT);
+  if (conn) { conn.removeAllListeners && conn.removeAllListeners(); conn.close(); conn = null; }
+  if (peer) { peer.destroy(); peer = null; }
+}
+function retry(ms) { clearTimeout(retryT); if (want) retryT = setTimeout(open, ms); }
+function open() {
+  cleanup();
+  setStatus('Đang kết nối...');
+  const me = peer = new Peer(undefined, peerOpts());
+  me.on('open', () => {
+    const c = conn = me.connect(PEER_PREFIX + saved.room, { reliable: true });
+    c.on('open', () => c.send({ t:'hello', pin: saved.pin }));
+    c.on('data', m => {
+      if (m.t === 'denied') { want = false; cleanup(); showCtl(false); setStatus('Sai mã PIN', 'bad'); return; }
+      if (m.t === 'state') { state = m; showCtl(true); setStatus('✔ Đã kết nối máy biểu diễn', 'ok'); render(); }
+    });
+    c.on('close', () => { if (conn === c && want) { setStatus('Mất kết nối, đang thử lại...', 'bad'); retry(2000); } });
+  });
+  me.on('error', e => {
+    if (peer !== me) return;
+    setStatus(e.type === 'peer-unavailable'
+      ? 'Không thấy máy biểu diễn (kiểm tra mã phòng và đã bật "Cho phép máy khác điều khiển"). Đang thử lại...'
+      : 'Lỗi mạng, đang thử lại...', 'bad');
+    retry(3000);
+  });
+  me.on('disconnected', () => { if (peer === me && want) retry(2000); });
+}
+function send(m) { if (conn && conn.open) conn.send(m); else setStatus('Chưa kết nối, lệnh chưa được gửi', 'bad'); }
+
+// Chọn kết quả
+function drawSlots() {
+  $('slots').innerHTML = '';
+  slots.forEach((id, i) => {
+    const d = document.createElement('div'); d.className = 'slot' + (i === sel ? ' sel' : ''); d.textContent = ico(id);
+    d.onclick = () => { sel = i; drawSlots(); };
+    $('slots').appendChild(d);
+  });
+}
+S.forEach(s => {
+  const b = document.createElement('button'); b.textContent = s.ico;
+  b.onclick = () => { slots[sel] = s.id; sel = (sel + 1) % 3; drawSlots(); };
+  $('grid').appendChild(b);
+});
+drawSlots();
+
+$('apply').onclick = () => send({ t:'set', mode:'force', f: slots.slice(), sticky: $('sticky').checked });
+$('random').onclick = () => send({ t:'set', mode:'random', f: slots.slice(), sticky: $('sticky').checked });
+$('usePick').onclick = () => {
+  if (!state || !state.picked) { setStatus('Khán giả chưa chọn con nào', 'bad'); return; }
+  slots = [state.picked, state.picked, state.picked]; drawSlots();
+  send({ t:'set', mode:'force', f: slots.slice(), sticky: $('sticky').checked });
+};
+$('sticky').onchange = () => { if (state && state.mode === 'force') send({ t:'set', mode:'force', f: state.f, sticky: $('sticky').checked }); };
+$('roll').onclick = () => send({ t:'roll' });
+$('open').onclick = () => send({ t:'open' });
+$('clearPick').onclick = () => send({ t:'clearPick' });
+$('connect').onclick = connect;
+$('logout').onclick = () => { want = false; cleanup(); showCtl(false); setStatus('Đã ngắt kết nối'); };
+
+function render() {
+  if (!state) return;
+  $('vPicked').textContent = state.picked ? ico(state.picked) : '—';
+  $('vNext').textContent = state.next ? state.next.map(ico).join(' ') : (state.rolling ? 'đang lắc...' : '—');
+  $('vLast').textContent = state.last ? state.last.map(ico).join(' ') + (state.covered ? ' (chưa mở)' : '') : '—';
+  $('vMode').textContent = state.mode === 'force'
+    ? `Đang ép ${state.f.map(ico).join('')} · ${state.sticky ? 'mọi ván' : '1 ván'}`
+    : (state.queue.length ? `Ngẫu nhiên + giữ ô ${state.queue.map(ico).join('')}` : 'Ngẫu nhiên');
+  $('sticky').checked = state.sticky;
+  $('roll').disabled = state.rolling;
+  $('open').disabled = state.rolling || !state.covered;
+}
+
+// Giữ màn hình sáng (nếu trình duyệt hỗ trợ)
+async function keepAwake() { try { if ('wakeLock' in navigator) await navigator.wakeLock.request('screen'); } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { keepAwake(); if (want && !(conn && conn.open)) open(); } });
+keepAwake();
+if (saved.room && saved.pin) connect();
+</script>
+</body>
+</html>
