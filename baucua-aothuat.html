@@ -266,7 +266,7 @@
       <div class="plate"><div class="die" id="d0"></div><div class="die" id="d1"></div><div class="die" id="d2"></div></div>
       <div class="lid" id="lid"><span>BẦU<br>CUA</span></div>
     </div>
-    <div class="msg" id="msg">Mời bạn chọn một con vật!</div>
+    <div class="msg" id="msg"></div>
     <div class="actions">
       <button class="btn btn-main" id="roll">🥣 Lắc</button>
       <button class="btn btn-sec" id="open">Mở bát</button>
@@ -554,7 +554,7 @@ const save = () => localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
 let queue = [];        // mặt bị ép bằng thao tác giữ ô
 let forceMode = cfg.mode;
 let pending = null;    // kết quả đã định cho ván tới (để xem trước khớp với thực tế)
-let picked = null, rolling = false, covered = false, history = [];
+let picks = [], rolling = false, covered = false, history = [];
 
 // Kết quả ván tới: ưu tiên bảng bí mật, rồi hàng đợi, phần thiếu thì ngẫu nhiên
 function planNext() {
@@ -598,9 +598,9 @@ S.forEach(s => {
     () => { if (cfg.hold && queue.length < 3) { queue.push(s.id); invalidate(); if (navigator.vibrate) navigator.vibrate(15); } },
     () => {
       if (rolling) return;
-      document.querySelectorAll('.cell').forEach(c => c.classList.remove('pick'));
-      if (picked === s.id) { picked = null; $('msg').textContent = 'Mời bạn chọn một con vật!'; return; }   // ấn lần nữa: huỷ chọn
-      picked = s.id; el.classList.add('pick'); $('msg').textContent = `Bạn đã chọn ${s.name}`;
+      // Chọn được nhiều con (tới cả 6); ấn lại con đã chọn thì huỷ con đó
+      if (picks.includes(s.id)) picks = picks.filter(x => x !== s.id); else picks.push(s.id);
+      el.classList.toggle('pick', picks.includes(s.id));
     });
   $('board').appendChild(el);
 });
@@ -674,11 +674,10 @@ function roll() {
   rolling = true; $('roll').disabled = true;
   const lid = $('lid'); lid.classList.remove('open'); lid.style.transform = ''; lid.style.opacity = ''; covered = true;
   document.querySelectorAll('.cell').forEach(c => c.classList.remove('win'));
-  $('lid').classList.add('shake'); SFX.shake(1.6); $('msg').textContent = 'Đang lắc...';
+  $('lid').classList.add('shake'); SFX.shake(1.6);
   setTimeout(() => {
     // Kết quả chưa chốt ở đây: bát còn úp, chỉ chốt lúc mở bát
     $('lid').classList.remove('shake');
-    $('msg').textContent = '';
     rolling = false; $('roll').disabled = false;
   }, 1600);
 }
@@ -689,10 +688,9 @@ function openLid() {
   const r = consume();
   r.forEach((id, i) => { const d = $('d'+i); d.innerHTML = art(id); d.style.transform = `rotate(${(Math.random()*24-12).toFixed(1)}deg)`; });
   history.unshift(r); history = history.slice(0, 15);
-  if (picked) { (r.includes(picked) ? SFX.win : SFX.lose)(); }
+  if (picks.length) { (r.some(x => picks.includes(x)) ? SFX.win : SFX.lose)(); }
   document.querySelectorAll('.cell').forEach(c => { if (r.includes(c.dataset.id)) c.classList.add('win'); });
-  const n = picked ? r.filter(x => x === picked).length : 0;
-  $('msg').textContent = 'Kết quả đây!';
+  const n = r.filter(x => picks.includes(x)).length;   // số mặt trúng các con đã chọn
   $('history').innerHTML = history.slice(0, 6).map(h => `<span>${h.map(art).join('')}</span>`).join('');
   addStats(r);
   showReveal(r, n);
@@ -725,7 +723,7 @@ renderStats();
 // ===== Phóng to kết quả =====
 let revealT = null, revealShowT = null;
 function showReveal(r, n) {
-  $('rvRow').innerHTML = r.map(id => `<div class="rv-die${picked === id ? ' hit' : ''}"><div class="ic">${art(id)}</div><div class="nm">${sym(id).name}</div></div>`).join('');
+  $('rvRow').innerHTML = r.map(id => `<div class="rv-die${picks.includes(id) ? ' hit' : ''}"><div class="ic">${art(id)}</div><div class="nm">${sym(id).name}</div></div>`).join('');
   $('rvMsg').textContent = '';
   const el = $('reveal'); el.classList.remove('show'); void el.offsetWidth;   // chạy lại hiệu ứng
   clearTimeout(revealShowT); revealShowT = setTimeout(() => el.classList.add('show'), 450);                            // đợi nắp bát bay lên
@@ -938,13 +936,13 @@ function handleRemote(m) {
       queue = []; invalidate(); break;
     case 'roll': roll(); break;
     case 'open': openLid(); break;
-    case 'clearPick': picked = null; clearMarks(); $('msg').textContent = 'Mời bạn chọn một con vật!'; break;
+    case 'clearPick': picks = []; clearMarks(); break;
   }
   pushState(true);
 }
 function pushState(force) {
   if (!conns.size) return;
-  const st = { t:'state', mode: forceMode, f: cfg.f, sticky: cfg.sticky, queue, picked, rolling, covered,
+  const st = { t:'state', mode: forceMode, f: cfg.f, sticky: cfg.sticky, queue, picks, picked: picks[0] || null, rolling, covered,
     next: planNext(), last: history[0] || null };
   const j = JSON.stringify(st);
   if (!force && j === lastSent) return;
