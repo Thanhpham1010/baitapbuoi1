@@ -596,7 +596,12 @@ S.forEach(s => {
   el.innerHTML = `<div class="ico">${art(s.id)}</div><div class="name">${s.name}</div>`;
   onHold(el, 1000,
     () => { if (cfg.hold && queue.length < 3) { queue.push(s.id); invalidate(); if (navigator.vibrate) navigator.vibrate(15); } },
-    () => { if (rolling) return; picked = s.id; clearMarks(); el.classList.add('pick'); $('msg').textContent = `Bạn đã chọn ${s.name}`; });
+    () => {
+      if (rolling) return;
+      document.querySelectorAll('.cell').forEach(c => c.classList.remove('pick'));
+      if (picked === s.id) { picked = null; $('msg').textContent = 'Mời bạn chọn một con vật!'; return; }   // ấn lần nữa: huỷ chọn
+      picked = s.id; el.classList.add('pick'); $('msg').textContent = `Bạn đã chọn ${s.name}`;
+    });
   $('board').appendChild(el);
 });
 function clearMarks() { document.querySelectorAll('.cell').forEach(c => c.classList.remove('pick','win')); }
@@ -673,7 +678,7 @@ function roll() {
   setTimeout(() => {
     // Kết quả chưa chốt ở đây: bát còn úp, chỉ chốt lúc mở bát
     $('lid').classList.remove('shake');
-    $('msg').textContent = 'Gạt bát sang bên để mở!';
+    $('msg').textContent = '';
     rolling = false; $('roll').disabled = false;
   }, 1600);
 }
@@ -687,7 +692,7 @@ function openLid() {
   if (picked) { (r.includes(picked) ? SFX.win : SFX.lose)(); }
   document.querySelectorAll('.cell').forEach(c => { if (r.includes(c.dataset.id)) c.classList.add('win'); });
   const n = picked ? r.filter(x => x === picked).length : 0;
-  $('msg').textContent = picked ? (n ? `🎉 ${sym(picked).name} ra ${n} con!` : `${sym(picked).name} không ra rồi!`) : 'Kết quả đây!';
+  $('msg').textContent = 'Kết quả đây!';
   $('history').innerHTML = history.slice(0, 6).map(h => `<span>${h.map(art).join('')}</span>`).join('');
   addStats(r);
   showReveal(r, n);
@@ -721,7 +726,7 @@ renderStats();
 let revealT = null, revealShowT = null;
 function showReveal(r, n) {
   $('rvRow').innerHTML = r.map(id => `<div class="rv-die${picked === id ? ' hit' : ''}"><div class="ic">${art(id)}</div><div class="nm">${sym(id).name}</div></div>`).join('');
-  $('rvMsg').textContent = picked ? (n ? `🎉 ${sym(picked).name} ra ${n} con!` : `${sym(picked).name} không ra rồi!`) : '';
+  $('rvMsg').textContent = '';
   const el = $('reveal'); el.classList.remove('show'); void el.offsetWidth;   // chạy lại hiệu ứng
   clearTimeout(revealShowT); revealShowT = setTimeout(() => el.classList.add('show'), 450);                            // đợi nắp bát bay lên
   clearTimeout(revealT); revealT = setTimeout(hideReveal, n ? 5200 : 4200);
