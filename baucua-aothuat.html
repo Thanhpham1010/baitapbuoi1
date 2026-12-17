@@ -146,34 +146,28 @@
   .st .pct { font-size:11px; opacity:.75; margin-top:-3px; }
   .st .ic { font-size:clamp(22px, calc(var(--U)*3.2), 36px); line-height:1.1; }
   .st .gap { font-size:11px; color:var(--gold-2); opacity:.8; white-space:nowrap; }
-  .art img { width:1.2em; height:1.2em; display:inline-block; vertical-align:-0.25em; object-fit:contain;
-    -webkit-user-drag:none; pointer-events:none; filter:drop-shadow(0 .05em .05em rgba(60,30,0,.35)); }
-  .die .art img { width:1.25em; height:1.25em; }
+  .art img { width:1.2em; height:1.2em; display:inline-block; vertical-align:-0.25em; object-fit:contain; border-radius:50%;
+    -webkit-user-drag:none; pointer-events:none; box-shadow:0 0 0 .035em #9b1b1b, 0 0 0 .07em #e2a33a, 0 .06em .1em rgba(60,20,0,.4); }
+  .die .art img { width:1.42em; height:1.42em; }
 
-  /* ===== Bàn cược kiểu ô kính nghệ thuật: linh vật vàng kim trên nền xanh ngọc ===== */
-  .mat { background:linear-gradient(160deg,#16295f,#0b143a); border-radius:20px;
-    box-shadow:0 0 0 3px #e9c766, 0 0 0 6px #8a6210, 0 20px 40px rgba(0,0,0,.5), inset 0 0 40px rgba(0,0,0,.4); }
-  .board { position:relative; gap:6px; padding:6px; border-radius:12px;
-    background:linear-gradient(135deg,#f7dc8a,#c9971c 45%,#f3d27a 60%,#a87a12); }
-  .board::before, .board::after { content:""; position:absolute; z-index:2; top:50%; width:clamp(18px, 2.6vw, 30px); aspect-ratio:1;
-    transform:translate(-50%,-50%); border-radius:50%; border:clamp(4px, .6vw, 7px) solid #5fd3c4; pointer-events:none;
-    box-shadow:0 0 0 2px #c9971c, inset 0 0 0 2px #c9971c, 0 3px 6px rgba(0,0,0,.4); background:#0b143a; }
-  .board::before { left:calc(33.333% + 1px); } .board::after { left:calc(66.666% - 1px); }
-  .cell { border-radius:8px; color:#ffd76a;
-    background:
-      radial-gradient(130% 75% at -10% 105%, #1f9a8f 0 32%, transparent 33%),
-      radial-gradient(70% 45% at 110% -5%, #35c2ae 0 40%, transparent 41%),
-      radial-gradient(80% 55% at 95% 95%, #1b5a8c 0 38%, transparent 39%),
-      radial-gradient(55% 40% at 15% 10%, #22407f 0 45%, transparent 46%),
-      linear-gradient(165deg,#1d3478,#0d1846);
-    box-shadow:inset 0 0 0 1px rgba(255,230,150,.55), inset 0 0 24px rgba(0,0,0,.45); }
-  .cell .ico::before { background:radial-gradient(circle, rgba(255,214,110,.45), rgba(255,214,110,0) 68%); box-shadow:none; opacity:1; }
-  .cell .ico img { filter:grayscale(1) sepia(1) saturate(4.2) hue-rotate(-6deg) brightness(1.12) contrast(1.08)
-      drop-shadow(0 .04em .02em rgba(120,70,0,.9)) drop-shadow(0 .08em .1em rgba(0,0,0,.55)); }
-  .cell .name { color:#ffd76a; text-shadow:0 2px 0 #0b143a, 0 0 10px rgba(255,200,80,.5); }
-  .cell.pick { box-shadow:inset 0 0 0 3px #7fe7ff, inset 0 0 26px rgba(127,231,255,.35); }
-  .cell.win { box-shadow:inset 0 0 0 3px #ffe27a, inset 0 0 34px rgba(255,220,110,.55), 0 0 22px rgba(255,220,110,.85); }
-  .cell.win .ico::before { background:radial-gradient(circle, rgba(255,236,150,.85), rgba(255,214,110,0) 70%); animation:none; }
+  /* ===== Bàn cược kiểu tranh dân gian: khung cam vàng, viền đỏ đôi, nhãn đỏ chữ vàng ===== */
+  .mat { border-radius:16px;
+    background:repeating-linear-gradient(115deg, rgba(255,255,255,.06) 0 2px, transparent 2px 9px), linear-gradient(160deg,#f2b55a,#dc922e 55%,#e9a646);
+    box-shadow:0 0 0 3px #9b1b1b, 0 0 0 6px #e9a646, 0 0 0 8px #7a1010, 0 20px 40px rgba(0,0,0,.5), inset 0 0 30px rgba(120,50,0,.35); }
+  .cell { border-radius:6px; color:#9b1b1b; padding-bottom:clamp(14px, calc(var(--U)*2.4), 26px);
+    background:radial-gradient(circle at 50% 40%, #fffaf0, #f8ecd2 65%, #efdcb5);
+    box-shadow:inset 0 0 0 3px #9b1b1b, inset 0 0 0 6px #f8ecd2, inset 0 0 0 7px #9b1b1b, 0 4px 10px rgba(90,40,0,.35); }
+  .cell .ico::before { display:none; }
+  .cell .ico .art { animation:none; }
+  .cell .ico img { box-shadow:0 0 0 .03em #9b1b1b, 0 .05em .12em rgba(90,40,0,.35); }
+  .cell .name { position:absolute; left:50%; bottom:clamp(4px, calc(var(--U)*.7), 9px); transform:translateX(-50%);
+    background:linear-gradient(180deg,#b3221f,#8e1414); color:#ffd76a; border-radius:999px; padding:1px 14px;
+    font-size:clamp(13px, calc(var(--U)*1.7), 20px); letter-spacing:1.5px; text-transform:uppercase; white-space:nowrap;
+    box-shadow:0 0 0 1.5px #e9a646, 0 2px 4px rgba(0,0,0,.3); }
+  .cell.pick { box-shadow:inset 0 0 0 3px #1e88e5, inset 0 0 0 6px #f8ecd2, inset 0 0 0 7px #1e88e5, 0 0 0 3px #90caf9; }
+  .cell.win { box-shadow:inset 0 0 0 3px #2e7d32, inset 0 0 0 6px #f8ecd2, inset 0 0 0 7px #2e7d32, 0 0 0 3px #ffe27a, 0 0 24px rgba(255,220,110,.9); }
+  .cell.win .ico img { animation:winPulse .9s ease-in-out infinite alternate; }
+  @keyframes winPulse { to { transform:scale(1.06); box-shadow:0 0 0 .03em #9b1b1b, 0 0 .25em rgba(255,215,90,.95); } }
 
   /* Điện thoại: chừa chỗ cho nút nhạc và âm thanh ở góc phải */
   @media (max-width: 600px) { header { padding-top:36px; } }
@@ -546,10 +540,10 @@ const S = [
 const $ = id => document.getElementById(id);
 const sym = id => S.find(s => s.id === id);
 // Quả bầu hồ lô vẽ riêng (thay cho emoji bí ngô)
-// Linh vật 3D (nai, gà, cá, cua, tôm: Fluent Emoji của Microsoft, giấy phép MIT; quả bầu tự vẽ cùng phong cách)
+// Linh vật tranh dân gian (dùng với sự cho phép của tác giả, xem img/NGUON-ANH.txt)
 const IMG = { nai:'deer', bau:'gourd', ga:'rooster', ca:'fish', cua:'crab', tom:'shrimp' };
-const art = id => `<span class="art"><img src="img/${IMG[id]}_3d.png" alt="${sym(id).name}" draggable="false"></span>`;
-Object.values(IMG).forEach(n => { const i = new Image(); i.src = `img/${n}_3d.png`; });   // tải trước ảnh
+const art = id => `<span class="art"><img src="img/${IMG[id]}.webp" alt="${sym(id).name}" draggable="false"></span>`;
+Object.values(IMG).forEach(n => { const i = new Image(); i.src = `img/${n}.webp`; });   // tải trước ảnh
 const rnd = () => S[crypto.getRandomValues(new Uint32Array(1))[0] % 6].id;
 
 const CFG_KEY = 'bc_cfg_v1';
