@@ -49,7 +49,7 @@
   <div id="ctl">
     <div class="card">
       <div class="kv"><span>Khán giả đã chọn</span><b id="vPicked">—</b></div>
-      <div class="kv"><span>Ván tới sẽ ra</span><b id="vNext">—</b></div>
+      <div class="kv"><span>Mở bát sẽ ra</span><b id="vNext">—</b></div>
       <div class="kv"><span>Ván vừa rồi</span><b id="vLast">—</b></div>
       <div class="kv"><span>Chế độ</span><span id="vMode">—</span></div>
     </div>
@@ -174,8 +174,8 @@ $('logout').onclick = () => { want = false; cleanup(); showCtl(false); setStatus
 function render() {
   if (!state) return;
   $('vPicked').textContent = state.picked ? ico(state.picked) : '—';
-  $('vNext').textContent = state.next ? state.next.map(ico).join(' ') : (state.rolling ? 'đang lắc...' : '—');
-  $('vLast').textContent = state.last ? state.last.map(ico).join(' ') + (state.covered ? ' (chưa mở)' : '') : '—';
+  $('vNext').textContent = state.next ? state.next.map(ico).join(' ') : '—';
+  $('vLast').textContent = state.last ? state.last.map(ico).join(' ') : '—';
   $('vMode').textContent = state.mode === 'force'
     ? `Đang ép ${state.f.map(ico).join('')} · ${state.sticky ? 'mọi ván' : '1 ván'}`
     : (state.queue.length ? `Ngẫu nhiên + giữ ô ${state.queue.map(ico).join('')}` : 'Ngẫu nhiên');

@@ -341,19 +341,20 @@ function roll() {
   document.querySelectorAll('.cell').forEach(c => c.classList.remove('win'));
   $('lid').classList.add('shake'); SFX.shake(1.6); $('msg').textContent = 'Đang lắc...';
   setTimeout(() => {
-    const r = consume();
-    r.forEach((id, i) => $('d'+i).textContent = sym(id).ico);
+    // Kết quả chưa chốt ở đây: bát còn úp, chỉ chốt lúc mở bát
     $('lid').classList.remove('shake');
     $('msg').textContent = 'Mời mở bát!';
     rolling = false; $('roll').disabled = false;
-    history.unshift(r); history = history.slice(0, 15);
   }, 1600);
 }
 function openLid() {
   if (rolling || !covered) return;
   covered = false; $('lid').classList.add('open'); SFX.reveal();
-  if (picked) { (history[0].includes(picked) ? SFX.win : SFX.lose)(); }
-  const r = history[0];
+  // Chốt kết quả đúng lúc mở bát: mọi cài đặt (máy điều khiển, bảng bí mật, giữ ô) trước lúc này đều có hiệu lực
+  const r = consume();
+  r.forEach((id, i) => $('d'+i).textContent = sym(id).ico);
+  history.unshift(r); history = history.slice(0, 15);
+  if (picked) { (r.includes(picked) ? SFX.win : SFX.lose)(); }
   document.querySelectorAll('.cell').forEach(c => { if (r.includes(c.dataset.id)) c.classList.add('win'); });
   const n = picked ? r.filter(x => x === picked).length : 0;
   $('msg').textContent = picked ? (n ? `🎉 ${sym(picked).ico} ra ${n} con!` : `${sym(picked).ico} không ra rồi!`) : 'Kết quả đây!';
@@ -432,7 +433,7 @@ function handleRemote(m) {
 function pushState(force) {
   if (!conns.size) return;
   const st = { t:'state', mode: forceMode, f: cfg.f, sticky: cfg.sticky, queue, picked, rolling, covered,
-    next: rolling ? null : planNext(), last: history[0] || null };
+    next: planNext(), last: history[0] || null };
   const j = JSON.stringify(st);
   if (!force && j === lastSent) return;
   lastSent = j; conns.forEach(c => { try { c.send(st); } catch (e) {} });
