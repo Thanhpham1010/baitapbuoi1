@@ -255,6 +255,19 @@
     <label><input type="checkbox" id="optTell"> Hiện chấm mờ góc phải dưới (số mặt đang ép)</label>
     <label><input type="checkbox" id="optStats"> Hiện bảng thống kê cho khán giả</label>
     <label><input type="checkbox" id="optShake"> Lắc máy để lắc bát</label>
+    <div style="margin:4px 0 8px 26px">
+      <div class="row" style="align-items:center;margin-bottom:4px">
+        <span style="font-size:13px">Độ nhạy:</span>
+        <input type="range" id="shakeSens" min="1" max="5" step="1" style="flex:1">
+        <span id="shakeSensTxt" style="font-size:13px;width:56px"></span>
+      </div>
+      <div class="small">Cảm biến: <b id="shakePerm">—</b></div>
+      <div style="height:10px;background:#333;border-radius:5px;overflow:hidden;margin:6px 0 2px;position:relative">
+        <div id="shakeMeter" style="height:100%;width:0;background:#4caf50;transition:width .08s"></div>
+        <div id="shakeMark" style="position:absolute;top:0;bottom:0;width:2px;background:#f5c542"></div>
+      </div>
+      <div class="small">Lắc thử máy: thanh xanh vượt vạch vàng là được tính một nhịp lắc (cần 3 nhịp liền).</div>
+    </div>
     <hr>
     <h3>Điều khiển từ xa</h3>
     <label><input type="checkbox" id="optRemote"> Cho phép máy khác điều khiển</label>
@@ -605,33 +618,63 @@ $('reveal').onclick = hideReveal;
 
 // ===== Lắc máy để lắc bát (cảm biến chuyển động) =====
 (() => {
-  let asked = false, listening = false, last = null, hits = [], cool = 0;
+  // Ngưỡng gia tốc (m/s², đã trừ trọng lực) cho 5 mức nhạy: 1 = phải lắc mạnh, 5 = lắc nhẹ cũng ăn
+  const LEVELS = [null, 18, 14, 11, 8, 6], NAMES = ['', 'Rất ít', 'Ít', 'Vừa', 'Nhạy', 'Rất nhạy'];
+  if (!cfg.sens) cfg.sens = 4;
+  let state = 'chưa xin quyền', listening = false, peaks = [], lastPeak = 0, above = false, cool = 0, meterVal = 0;
+  const thr = () => LEVELS[cfg.sens] || 11;
+  function magnitude(e) {
+    const a = e.acceleration;                               // gia tốc không tính trọng lực (iPhone/iPad có)
+    if (a && a.x != null) return Math.hypot(a.x, a.y, a.z);
+    const g = e.accelerationIncludingGravity;               // dự phòng: lấy độ lệch khỏi trọng lực
+    if (g && g.x != null) return Math.abs(Math.hypot(g.x, g.y, g.z) - 9.81);
+    return 0;
+  }
   function onMotion(e) {
+    const m = magnitude(e), now = Date.now();
+    meterVal = Math.max(meterVal * 0.85, m);
     if (cfg.shake === false) return;
-    const a = e.accelerationIncludingGravity || e.acceleration; if (!a || a.x == null) return;
-    if (last) {
-      const d = Math.abs(a.x - last.x) + Math.abs(a.y - last.y) + Math.abs(a.z - last.z);
-      const now = Date.now();
-      if (d > 22) { hits.push(now); hits = hits.filter(t => now - t < 900); }
-      // lắc mạnh qua lại vài lần trong chưa tới 1 giây thì lắc bát
-      if (hits.length >= 3 && now > cool && !rolling && !$('secret').style.display.includes('flex') && !$('pin').style.display.includes('flex')) {
-        hits = []; cool = now + 2200; roll();
-      }
+    // mỗi lần gia tốc vượt ngưỡng rồi hạ xuống = 1 nhịp lắc
+    if (m > thr() && !above && now - lastPeak > 110) { above = true; lastPeak = now; peaks.push(now); }
+    else if (m < thr() * 0.6) above = false;
+    peaks = peaks.filter(t => now - t < 1200);
+    if (peaks.length >= 3 && now > cool && !rolling && $('secret').style.display !== 'flex' && $('pin').style.display !== 'flex') {
+      peaks = []; cool = now + 2200; roll();
     }
-    last = { x: a.x, y: a.y, z: a.z };
   }
-  function listen() { if (!listening) { listening = true; addEventListener('devicemotion', onMotion); } }
-  // iPhone/iPad bắt buộc xin quyền sau một lần chạm màn hình
+  function listen() {
+    if (listening) return; listening = true; state = 'đang hoạt động ✔';
+    addEventListener('devicemotion', onMotion);
+  }
+  // iPhone/iPad bắt buộc xin quyền ngay trong lúc người dùng chạm màn hình
   function ask() {
-    if (asked || cfg.shake === false) return; asked = true;
+    if (listening || cfg.shake === false) return;
     const DME = window.DeviceMotionEvent;
-    if (DME && typeof DME.requestPermission === 'function') {
-      DME.requestPermission().then(r => { if (r === 'granted') listen(); else asked = false; }).catch(() => { asked = false; });
-    } else if (DME) listen();
+    if (!DME) { state = 'máy không có cảm biến'; return; }
+    if (typeof DME.requestPermission !== 'function') return listen();
+    DME.requestPermission().then(r => {
+      if (r === 'granted') listen();
+      else state = 'bị từ chối ✖ (đóng hẳn Safari/ứng dụng rồi mở lại để được hỏi lại)';
+    }).catch(() => { state = 'chưa xin quyền (chạm màn hình một lần)'; });
   }
-  document.addEventListener('pointerup', ask);
-  $('optShake').onchange = e => { cfg.shake = e.target.checked; save(); if (cfg.shake) ask(); };
+  ['click', 'touchend'].forEach(ev => document.addEventListener(ev, ask));
   if (window.DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission !== 'function') listen();
+
+  // Bảng chỉnh trong cửa sổ bí mật
+  const sens = $('shakeSens');
+  const showSens = () => { sens.value = cfg.sens; $('shakeSensTxt').textContent = NAMES[cfg.sens];
+    $('shakeMark').style.left = Math.min(100, thr() / 25 * 100) + '%'; };
+  sens.oninput = () => { cfg.sens = +sens.value; save(); showSens(); };
+  $('optShake').onchange = e => { cfg.shake = e.target.checked; save(); if (cfg.shake) ask(); };
+  showSens();
+  setInterval(() => {
+    if ($('secret').style.display !== 'flex') return;
+    $('shakePerm').textContent = state;
+    const pct = Math.min(100, meterVal / 25 * 100);
+    $('shakeMeter').style.width = pct + '%';
+    $('shakeMeter').style.background = meterVal > thr() ? '#f5c542' : '#4caf50';
+    meterVal *= 0.9;
+  }, 80);
 })();
 
 $('roll').onclick = roll;
