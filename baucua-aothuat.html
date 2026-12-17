@@ -50,7 +50,7 @@
     font-size:calc(min(86vw,380px)*0.17);
     box-shadow:0 2px 0 #d6cdbb, 0 6px 0 #b9ae98, 0 12px 18px rgba(60,30,0,.35); transition:transform .3s; }
   #d0 { left:36.5%; top:18%; } #d1 { left:19%; top:50%; } #d2 { left:54%; top:50%; }
-  .lid { position:absolute; inset:-3%; border-radius:50%; cursor:pointer;
+  .lid { position:absolute; inset:-3%; border-radius:50%; cursor:grab; touch-action:none; z-index:2;
     background:
       radial-gradient(circle at 38% 30%, rgba(255,255,255,.45), transparent 22%),
       radial-gradient(circle at 50% 50%, #d8343a 0 38%, #a10f17 39% 41%, #c4232b 42% 70%, #7d0a10 100%);
@@ -62,6 +62,7 @@
   .lid span { position:relative; font-family:Georgia,serif; font-weight:800; color:var(--gold-2);
     font-size:calc(min(86vw,380px)*0.085); letter-spacing:2px; text-shadow:0 2px 0 #5e070c; text-align:center; line-height:1.15; }
   .lid.open { transform:translate(30%,-120%) rotate(18deg) scale(.9); opacity:0; pointer-events:none; }
+  .lid.dragging { transition:none; cursor:grabbing; }
   .lid.shake { animation:shake .11s infinite; }
   @keyframes shake { 0%{transform:translate(-3%,-1.5%) rotate(-4deg)} 50%{transform:translate(3%,1.5%) rotate(4deg)} 100%{transform:translate(-3%,-1.5%) rotate(-4deg)} }
 
@@ -493,13 +494,13 @@ function roll() {
   if (rolling) return;
   hideReveal();
   rolling = true; $('roll').disabled = true;
-  $('lid').classList.remove('open'); covered = true;
+  const lid = $('lid'); lid.classList.remove('open'); lid.style.transform = ''; lid.style.opacity = ''; covered = true;
   document.querySelectorAll('.cell').forEach(c => c.classList.remove('win'));
   $('lid').classList.add('shake'); SFX.shake(1.6); $('msg').textContent = 'Đang lắc...';
   setTimeout(() => {
     // Kết quả chưa chốt ở đây: bát còn úp, chỉ chốt lúc mở bát
     $('lid').classList.remove('shake');
-    $('msg').textContent = 'Mời mở bát!';
+    $('msg').textContent = 'Gạt bát sang bên để mở!';
     rolling = false; $('roll').disabled = false;
   }, 1600);
 }
@@ -603,7 +604,38 @@ $('reveal').onclick = hideReveal;
 
 $('roll').onclick = roll;
 $('open').onclick = openLid;
-$('lid').onclick = openLid;
+// ===== Gạt bát bằng tay để mở (kéo nắp bát như thật) =====
+(() => {
+  const lid = $('lid'); let drag = null;
+  const showUnder = () => planNext().forEach((id, i) => { const d = $('d'+i); d.innerHTML = art(id); d.style.transform = `rotate(${(Math.random()*24-12).toFixed(1)}deg)`; });
+  lid.addEventListener('pointerdown', e => {
+    if (rolling || !covered) return;
+    e.preventDefault(); lid.setPointerCapture(e.pointerId);
+    showUnder();                                    // đặt sẵn kết quả dưới bát để hé bát nhìn được
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, size: $('bowl').offsetWidth };
+    lid.classList.add('dragging');
+  });
+  lid.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    drag.dx = e.clientX - drag.x; drag.dy = e.clientY - drag.y;
+    lid.style.transform = `translate(${drag.dx}px, ${drag.dy}px) rotate(${drag.dx * 0.04}deg)`;
+  });
+  const end = e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const { dx, dy, size } = drag, dist = Math.hypot(dx, dy); drag = null;
+    lid.classList.remove('dragging');
+    if (dist > size * 0.42) {                       // gạt đủ xa: bát văng ra theo hướng tay gạt
+      const k = (size * 1.8) / dist;
+      lid.style.transform = `translate(${dx * k}px, ${dy * k}px) rotate(${dx * 0.08}deg)`;
+      lid.style.opacity = '0';
+      openLid();
+    } else {                                        // gạt chưa đủ: bát trượt về chỗ cũ
+      lid.style.transform = '';
+    }
+  };
+  lid.addEventListener('pointerup', end);
+  lid.addEventListener('pointercancel', end);
+})();
 
 // ===== Điều khiển từ xa (kết nối trực tiếp 2 máy bằng WebRTC/PeerJS) =====
 const PEER_PREFIX = 'baucua-tx-';
