@@ -254,6 +254,7 @@
     <label><input type="checkbox" id="optPeek"> Giữ 1,5 giây dòng chữ cuối trang → xem trước kết quả</label>
     <label><input type="checkbox" id="optTell"> Hiện chấm mờ góc phải dưới (số mặt đang ép)</label>
     <label><input type="checkbox" id="optStats"> Hiện bảng thống kê cho khán giả</label>
+    <label><input type="checkbox" id="optShake"> Lắc máy để lắc bát</label>
     <hr>
     <h3>Điều khiển từ xa</h3>
     <label><input type="checkbox" id="optRemote"> Cho phép máy khác điều khiển</label>
@@ -602,6 +603,37 @@ function fireworks(n) {
 function hideReveal() { clearTimeout(revealT); $('reveal').classList.remove('show'); }
 $('reveal').onclick = hideReveal;
 
+// ===== Lắc máy để lắc bát (cảm biến chuyển động) =====
+(() => {
+  let asked = false, listening = false, last = null, hits = [], cool = 0;
+  function onMotion(e) {
+    if (cfg.shake === false) return;
+    const a = e.accelerationIncludingGravity || e.acceleration; if (!a || a.x == null) return;
+    if (last) {
+      const d = Math.abs(a.x - last.x) + Math.abs(a.y - last.y) + Math.abs(a.z - last.z);
+      const now = Date.now();
+      if (d > 22) { hits.push(now); hits = hits.filter(t => now - t < 900); }
+      // lắc mạnh qua lại vài lần trong chưa tới 1 giây thì lắc bát
+      if (hits.length >= 3 && now > cool && !rolling && !$('secret').style.display.includes('flex') && !$('pin').style.display.includes('flex')) {
+        hits = []; cool = now + 2200; roll();
+      }
+    }
+    last = { x: a.x, y: a.y, z: a.z };
+  }
+  function listen() { if (!listening) { listening = true; addEventListener('devicemotion', onMotion); } }
+  // iPhone/iPad bắt buộc xin quyền sau một lần chạm màn hình
+  function ask() {
+    if (asked || cfg.shake === false) return; asked = true;
+    const DME = window.DeviceMotionEvent;
+    if (DME && typeof DME.requestPermission === 'function') {
+      DME.requestPermission().then(r => { if (r === 'granted') listen(); else asked = false; }).catch(() => { asked = false; });
+    } else if (DME) listen();
+  }
+  document.addEventListener('pointerup', ask);
+  $('optShake').onchange = e => { cfg.shake = e.target.checked; save(); if (cfg.shake) ask(); };
+  if (window.DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission !== 'function') listen();
+})();
+
 $('roll').onclick = roll;
 $('open').onclick = openLid;
 // ===== Gạt bát bằng tay để mở (kéo nắp bát như thật) =====
@@ -717,7 +749,7 @@ $('roomCode').textContent = cfg.room;
 $('optRemote').onchange = e => { cfg.remote = e.target.checked; save(); startRemote(); };
 $('newRoom').onclick = () => { cfg.room = newRoom(); save(); $('roomCode').textContent = cfg.room; startRemote(); };
 const _openSecret = openSecret;
-openSecret = function () { $('optStats').checked = cfg.stats !== false; $('optRemote').checked = cfg.remote; $('roomCode').textContent = cfg.room; _openSecret(); };
+openSecret = function () { $('optShake').checked = cfg.shake !== false; $('optStats').checked = cfg.stats !== false; $('optRemote').checked = cfg.remote; $('roomCode').textContent = cfg.room; _openSecret(); };
 startRemote();
 </script>
 </body>
