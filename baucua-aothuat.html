@@ -28,7 +28,7 @@
   .app { min-height:100vh; min-height:100dvh; display:grid; gap:calc(var(--U)*2) calc(var(--U)*4);
     grid-template-areas:"head" "stage" "table" "foot"; padding:max(14px, env(safe-area-inset-top)) 16px 10px; max-width:640px; margin:0 auto; }
   header { grid-area:head; text-align:center; }
-  .stage { grid-area:stage; display:flex; flex-direction:column; align-items:center; gap:14px; }
+  .stage { grid-area:stage; min-width:0; display:flex; flex-direction:column; align-items:center; gap:14px; }
   .table { grid-area:table; }
   footer { grid-area:foot; text-align:center; font-size:12px; opacity:.5; padding:6px; }
 
@@ -74,10 +74,12 @@
   .btn-main:active { transform:translateY(3px); box-shadow:0 2px 0 #9c6b06; }
   .btn-main:disabled { opacity:.55; }
   .btn-sec { background:rgba(0,0,0,.22); color:var(--gold-2); box-shadow:inset 0 0 0 2px rgba(245,197,66,.7); }
-  .history { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; min-height:34px; max-width:100%;
+  .history { display:flex; flex-wrap:nowrap; overflow:hidden; gap:6px; justify-content:flex-start; min-height:34px; max-width:100%;
     font-size:clamp(18px, calc(var(--U)*2), 24px); }
-  .history span { background:rgba(0,0,0,.22); border-radius:10px; padding:3px 8px; box-shadow:inset 0 0 0 1px rgba(245,197,66,.3); }
-  .history span:first-child { box-shadow:inset 0 0 0 2px var(--gold); }
+  .history > span { white-space:nowrap; flex:none; background:rgba(0,0,0,.22); border-radius:10px; padding:3px 8px; box-shadow:inset 0 0 0 1px rgba(245,197,66,.3); }
+  .history > span:first-child { margin-left:auto; }
+  .history > span:last-child { margin-right:auto; }
+  .history > span:first-child { box-shadow:inset 0 0 0 2px var(--gold); }
 
   /* Bàn cược */
   .mat { background:linear-gradient(180deg,#8e0d14,#6d0910); border-radius:22px; padding:clamp(10px, calc(var(--U)*1.8), 22px);
@@ -93,28 +95,54 @@
   .cell.pick { box-shadow:inset 0 0 0 4px #1e88e5, inset 0 0 0 8px var(--cream), 0 0 0 4px #90caf9, 0 6px 12px rgba(0,0,0,.3); }
   .cell.win { box-shadow:inset 0 0 0 4px #2e7d32, inset 0 0 0 8px var(--cream), 0 0 0 5px #9ccc65, 0 0 26px rgba(255,235,120,.8); animation:pop .5s; }
   @keyframes pop { 40% { transform:scale(1.06); } }
+  /* Thống kê */
+  .table { display:flex; flex-direction:column; gap:clamp(12px, calc(var(--U)*2), 22px); }
+  .stats { background:rgba(60,0,4,.45); border-radius:18px; padding:12px 14px 10px; box-shadow:inset 0 0 0 2px rgba(245,197,66,.45); }
+  .stats.hidden { display:none; }
+  .stats-head { display:flex; align-items:center; gap:10px; margin-bottom:8px; color:var(--gold-2); }
+  .stats-head b { font-family:Georgia,serif; font-size:clamp(15px, calc(var(--U)*1.9), 20px); letter-spacing:1px; }
+  .stats-head .rounds { flex:1; font-size:13px; opacity:.8; }
+  .stats-head button { border:none; background:rgba(0,0,0,.25); color:var(--gold-2); border-radius:999px; padding:4px 12px; font-size:13px; cursor:pointer; }
+  .stats-grid { display:grid; grid-template-columns:repeat(6,1fr); gap:8px; align-items:end; }
+  .st { display:flex; flex-direction:column; align-items:center; gap:3px; }
+  .st .bar-wrap { width:62%; height:clamp(40px, calc(var(--U)*7), 80px); display:flex; align-items:flex-end;
+    background:rgba(0,0,0,.25); border-radius:8px; overflow:hidden; }
+  .st .bar { width:100%; background:linear-gradient(180deg,var(--gold-2),var(--gold) 50%,#c98a12); border-radius:8px 8px 0 0;
+    transition:height .6s cubic-bezier(.3,1.3,.5,1); min-height:2px; }
+  .st.top .bar { background:linear-gradient(180deg,#fff6c9,#ffd54a 50%,#ff9f1a); box-shadow:0 0 12px rgba(255,214,90,.7); }
+  .st .n { font-weight:800; font-size:clamp(15px, calc(var(--U)*1.9), 20px); color:#fff; }
+  .st .pct { font-size:11px; opacity:.75; margin-top:-3px; }
+  .st .ic { font-size:clamp(22px, calc(var(--U)*3.2), 36px); line-height:1.1; }
+  .st .gap { font-size:11px; color:var(--gold-2); opacity:.8; white-space:nowrap; }
   .art svg { width:1.15em; height:1.15em; display:inline-block; vertical-align:-0.2em; }
 
   /* iPad / màn hình ngang: 2 cột, vừa khít một màn hình */
   @media (orientation: landscape) and (min-width: 820px) {
-    .app { max-width:none; height:100vh; height:100dvh; grid-template-columns:1fr 1.15fr;
+    .app { max-width:none; height:100vh; height:100dvh; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);
       grid-template-rows:auto 1fr auto; grid-template-areas:"head head" "stage table" "foot foot";
       padding:max(16px, env(safe-area-inset-top)) clamp(24px, 4vw, 64px) 8px; }
     .stage { justify-content:center; }
-    .table { display:flex; align-items:center; }
+    .table { justify-content:center; }
     .mat { width:100%; }
-    .bowl { width:min(40vw, 54vh); }
-    .die { font-size:calc(min(40vw,54vh)*0.17); }
-    .lid span { font-size:calc(min(40vw,54vh)*0.085); }
-    .cell { aspect-ratio:1/1.02; }
+    .bowl { width:min(40vw, 51vh); }
+    .die { font-size:calc(min(40vw,51vh)*0.17); }
+    .lid span { font-size:calc(min(40vw,51vh)*0.085); }
+    .cell { aspect-ratio:1.18/1; padding:6px; }
+    .cell .ico { font-size:clamp(38px, 7.2vh, 76px); }
+    .cell .name { font-size:clamp(15px, 2.6vh, 24px); }
+    .stats .bar-wrap { height:clamp(36px, 7vh, 70px); }
   }
   /* iPad dọc: bát và bàn to hơn */
   @media (orientation: portrait) and (min-width: 700px) {
     .app { max-width:760px; }
-    .bowl { width:min(56vw, 44vh); }
-    .die { font-size:calc(min(56vw,44vh)*0.17); }
-    .lid span { font-size:calc(min(56vw,44vh)*0.085); }
-    .cell .ico { font-size:clamp(60px, 10vw, 110px); }
+    .app { gap:12px; }
+    .bowl { width:min(56vw, 30vh); }
+    .die { font-size:calc(min(56vw,30vh)*0.17); }
+    .lid span { font-size:calc(min(56vw,30vh)*0.085); }
+    .stage { gap:10px; }
+    .cell { aspect-ratio:1.7/1; padding:4px; }
+    .stats .bar-wrap { height:clamp(30px, 4vh, 52px); }
+    .cell .ico { font-size:clamp(44px, 7vw, 86px); }
     .cell .name { font-size:clamp(20px, 3vw, 30px); }
   }
 
@@ -161,7 +189,13 @@
     <div class="history" id="history"></div>
   </section>
 
-  <section class="table"><div class="mat"><div class="board" id="board"></div></div></section>
+  <section class="table">
+    <div class="mat"><div class="board" id="board"></div></div>
+    <div class="stats" id="stats">
+      <div class="stats-head"><b>Thống kê</b><span class="rounds" id="stRounds">0 ván</span><button id="stReset">↺ Làm mới</button></div>
+      <div class="stats-grid" id="stGrid"></div>
+    </div>
+  </section>
 
   <footer id="foot">Bầu Cua Tôm Cá · chúc mừng năm mới</footer>
 </div>
@@ -191,6 +225,7 @@
     <label><input type="checkbox" id="optHold"> Giữ 1 giây trên ô con vật → ép con đó vào ván tới</label>
     <label><input type="checkbox" id="optPeek"> Giữ 1,5 giây dòng chữ cuối trang → xem trước kết quả</label>
     <label><input type="checkbox" id="optTell"> Hiện chấm mờ góc phải dưới (số mặt đang ép)</label>
+    <label><input type="checkbox" id="optStats"> Hiện bảng thống kê cho khán giả</label>
     <hr>
     <h3>Điều khiển từ xa</h3>
     <label><input type="checkbox" id="optRemote"> Cho phép máy khác điều khiển</label>
@@ -442,8 +477,34 @@ function openLid() {
   document.querySelectorAll('.cell').forEach(c => { if (r.includes(c.dataset.id)) c.classList.add('win'); });
   const n = picked ? r.filter(x => x === picked).length : 0;
   $('msg').textContent = picked ? (n ? `🎉 ${sym(picked).name} ra ${n} con!` : `${sym(picked).name} không ra rồi!`) : 'Kết quả đây!';
-  $('history').innerHTML = history.map(h => `<span>${h.map(art).join('')}</span>`).join('');
+  $('history').innerHTML = history.slice(0, 6).map(h => `<span>${h.map(art).join('')}</span>`).join('');
+  addStats(r);
 }
+// ===== Thống kê kết quả (lưu trên máy) =====
+const ST_KEY = 'bc_stats_v1';
+const emptyStats = () => ({ rounds: 0, counts: Object.fromEntries(S.map(x => [x.id, 0])), since: Object.fromEntries(S.map(x => [x.id, 0])) });
+let stats = Object.assign(emptyStats(), JSON.parse(localStorage.getItem(ST_KEY) || '{}'));
+function addStats(r) {
+  stats.rounds++;
+  S.forEach(x => { const n = r.filter(id => id === x.id).length; stats.counts[x.id] += n; stats.since[x.id] = n ? 0 : stats.since[x.id] + 1; });
+  localStorage.setItem(ST_KEY, JSON.stringify(stats)); renderStats();
+}
+function renderStats() {
+  $('stats').classList.toggle('hidden', cfg.stats === false);
+  $('stRounds').textContent = `${stats.rounds} ván · ${stats.rounds * 3} mặt`;
+  const total = stats.rounds * 3, max = Math.max(1, ...S.map(x => stats.counts[x.id]));
+  $('stGrid').innerHTML = S.map(x => {
+    const c = stats.counts[x.id], pct = total ? Math.round(c / total * 100) : 0;
+    const gap = !stats.rounds ? '' : stats.since[x.id] === 0 ? 'vừa ra' : `vắng ${stats.since[x.id]} ván`;
+    return `<div class="st${c && c === max ? ' top' : ''}"><div class="n">${c}</div><div class="pct">${pct}%</div>
+      <div class="bar-wrap"><div class="bar" style="height:${c / max * 100}%"></div></div>
+      <div class="ic">${art(x.id)}</div><div class="gap">${gap}</div></div>`;
+  }).join('');
+}
+$('stReset').onclick = () => { if (confirm('Xoá toàn bộ thống kê?')) { stats = emptyStats(); localStorage.setItem(ST_KEY, JSON.stringify(stats)); renderStats(); } };
+$('optStats').onchange = e => { cfg.stats = e.target.checked; save(); renderStats(); };
+renderStats();
+
 $('roll').onclick = roll;
 $('open').onclick = openLid;
 $('lid').onclick = openLid;
@@ -528,7 +589,7 @@ $('roomCode').textContent = cfg.room;
 $('optRemote').onchange = e => { cfg.remote = e.target.checked; save(); startRemote(); };
 $('newRoom').onclick = () => { cfg.room = newRoom(); save(); $('roomCode').textContent = cfg.room; startRemote(); };
 const _openSecret = openSecret;
-openSecret = function () { $('optRemote').checked = cfg.remote; $('roomCode').textContent = cfg.room; _openSecret(); };
+openSecret = function () { $('optStats').checked = cfg.stats !== false; $('optRemote').checked = cfg.remote; $('roomCode').textContent = cfg.room; _openSecret(); };
 startRemote();
 </script>
 </body>
