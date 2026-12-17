@@ -112,7 +112,17 @@
     box-shadow:inset 0 0 0 3px var(--gold-dark), inset 0 0 0 7px var(--cream), inset 0 0 0 8px rgba(184,134,11,.5), 0 6px 12px rgba(0,0,0,.3);
     transition:transform .12s, box-shadow .2s; display:flex; flex-direction:column; align-items:center; justify-content:center; }
   .cell:active { transform:scale(.97); }
-  .cell .ico { font-size:clamp(46px, calc(var(--U)*8.5), 110px); line-height:1.15; filter:drop-shadow(0 4px 3px rgba(80,40,0,.25)); }
+  .cell .ico { position:relative; font-size:clamp(46px, calc(var(--U)*8.5), 110px); line-height:1.15; padding:.06em; }
+  .cell .ico::before { content:""; position:absolute; left:50%; top:52%; width:1.45em; height:1.45em; margin:-.725em 0 0 -.725em; border-radius:50%;
+    background:radial-gradient(circle, #fff6cf 0 38%, #ffd969 58%, #d9a128 72%, rgba(217,161,40,0) 74%);
+    box-shadow:0 0 0 .025em #b8860b, 0 0 .18em rgba(255,200,80,.55); opacity:.9; }
+  .cell .ico .art { position:relative; display:inline-block; animation:bob 3.2s ease-in-out infinite; }
+  .cell:nth-child(2) .ico .art { animation-delay:-.6s; } .cell:nth-child(3) .ico .art { animation-delay:-1.2s; }
+  .cell:nth-child(4) .ico .art { animation-delay:-1.8s; } .cell:nth-child(5) .ico .art { animation-delay:-2.4s; } .cell:nth-child(6) .ico .art { animation-delay:-3s; }
+  @keyframes bob { 50% { transform:translateY(-4%) rotate(-2deg); } }
+  .cell.win .ico::before { animation:glow 1s ease-in-out infinite alternate; }
+  @keyframes glow { to { box-shadow:0 0 0 .025em #b8860b, 0 0 .45em rgba(255,220,100,.95); } }
+  .cell .name { position:relative; }
   .cell .name { font-family:Georgia,serif; font-weight:800; font-size:clamp(16px, calc(var(--U)*2.3), 28px); margin-top:2px; color:#7a0b11; }
   .cell.pick { box-shadow:inset 0 0 0 4px #1e88e5, inset 0 0 0 8px var(--cream), 0 0 0 4px #90caf9, 0 6px 12px rgba(0,0,0,.3); }
   .cell.win { box-shadow:inset 0 0 0 4px #2e7d32, inset 0 0 0 8px var(--cream), 0 0 0 5px #9ccc65, 0 0 26px rgba(255,235,120,.8); animation:pop .5s; }
@@ -136,7 +146,9 @@
   .st .pct { font-size:11px; opacity:.75; margin-top:-3px; }
   .st .ic { font-size:clamp(22px, calc(var(--U)*3.2), 36px); line-height:1.1; }
   .st .gap { font-size:11px; color:var(--gold-2); opacity:.8; white-space:nowrap; }
-  .art svg { width:1.15em; height:1.15em; display:inline-block; vertical-align:-0.2em; }
+  .art img { width:1.2em; height:1.2em; display:inline-block; vertical-align:-0.25em; object-fit:contain;
+    -webkit-user-drag:none; pointer-events:none; filter:drop-shadow(0 .05em .05em rgba(60,30,0,.35)); }
+  .die .art img { width:1.25em; height:1.25em; }
 
   /* Điện thoại: chừa chỗ cho nút nhạc và âm thanh ở góc phải */
   @media (max-width: 600px) { header { padding-top:36px; } }
@@ -509,11 +521,10 @@ const S = [
 const $ = id => document.getElementById(id);
 const sym = id => S.find(s => s.id === id);
 // Quả bầu hồ lô vẽ riêng (thay cho emoji bí ngô)
-const GOURD = '<svg viewBox="0 0 100 100"><defs><radialGradient id="gg" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#e3ef9a"/><stop offset=".6" stop-color="#8fb33a"/><stop offset="1" stop-color="#4f7a1e"/></radialGradient></defs>'
-  + '<path d="M50 9 C52 6 57 5 60 7" stroke="#6b4a1e" stroke-width="3.5" fill="none" stroke-linecap="round"/><path d="M50 10 L50 16" stroke="#6b4a1e" stroke-width="4" stroke-linecap="round"/>'
-  + '<ellipse cx="50" cy="31" rx="14" ry="16" fill="url(#gg)"/><rect x="44" y="42" width="12" height="10" fill="#8fb33a"/><ellipse cx="50" cy="69" rx="25" ry="24" fill="url(#gg)"/>'
-  + '<path d="M60 9 q10 -2 12 6 q-9 3 -12 -6z" fill="#5c9a2c"/><ellipse cx="42" cy="62" rx="6" ry="9" fill="#fff" opacity=".35"/><ellipse cx="45" cy="26" rx="3.5" ry="5" fill="#fff" opacity=".35"/></svg>';
-const art = id => `<span class="art">${id === 'bau' ? GOURD : sym(id).ico}</span>`;
+// Linh vật 3D (nai, gà, cá, cua, tôm: Fluent Emoji của Microsoft, giấy phép MIT; quả bầu tự vẽ cùng phong cách)
+const IMG = { nai:'deer', bau:'gourd', ga:'rooster', ca:'fish', cua:'crab', tom:'shrimp' };
+const art = id => `<span class="art"><img src="img/${IMG[id]}_3d.png" alt="${sym(id).name}" draggable="false"></span>`;
+Object.values(IMG).forEach(n => { const i = new Image(); i.src = `img/${n}_3d.png`; });   // tải trước ảnh
 const rnd = () => S[crypto.getRandomValues(new Uint32Array(1))[0] % 6].id;
 
 const CFG_KEY = 'bc_cfg_v1';
