@@ -9,44 +9,114 @@
 <meta name="apple-mobile-web-app-title" content="Bầu Cua">
 <title>Bầu Cua Tôm Cá</title>
 <style>
-  :root { --red:#b3121b; --red-dark:#7a0b11; --gold:#f5c542; --gold-dark:#c9971c; --cream:#fff6dc; --ink:#2b1a0e; }
+  :root {
+    --red:#b3121b; --red-dark:#5e070c; --gold:#f5c542; --gold-2:#ffe08a; --gold-dark:#b8860b;
+    --cream:#fff7e3; --ink:#3a1a08;
+    --U: min(1vw, 1.45vh);            /* đơn vị co giãn theo màn hình */
+  }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  body { margin:0; min-height:100vh; font-family:"Segoe UI",system-ui,sans-serif;
-    background:radial-gradient(circle at top,#d4232d,var(--red-dark) 70%); color:var(--cream);
-    display:flex; flex-direction:column; align-items:center; padding:16px; user-select:none; -webkit-user-select:none; }
-  .wrap { width:100%; max-width:720px; }
-  h1 { text-align:center; margin:4px 0 14px; color:var(--gold); text-shadow:2px 2px 0 var(--red-dark); cursor:default; }
+  html, body { height:100%; }
+  body { margin:0; font-family:"Segoe UI",system-ui,-apple-system,sans-serif; color:var(--cream);
+    user-select:none; -webkit-user-select:none; overflow-x:hidden;
+    background:
+      radial-gradient(ellipse at 50% 0%, rgba(255,120,80,.35), transparent 55%),
+      repeating-linear-gradient(45deg, rgba(255,215,120,.045) 0 2px, transparent 2px 22px),
+      repeating-linear-gradient(-45deg, rgba(255,215,120,.045) 0 2px, transparent 2px 22px),
+      radial-gradient(ellipse at 50% 40%, #b3121b, var(--red-dark) 85%);
+    background-attachment:fixed; }
 
-  .bowl { position:relative; height:190px; margin-bottom:14px; }
-  .plate { position:absolute; inset:0; background:var(--cream); border-radius:50%/40%; border:6px solid var(--gold-dark);
-    display:flex; align-items:center; justify-content:center; gap:14px; }
-  .die { width:84px; height:84px; background:#fff; border-radius:14px; display:flex; align-items:center; justify-content:center;
-    font-size:52px; box-shadow:0 4px 0 #bbb,0 6px 12px rgba(0,0,0,.3); }
-  .lid { position:absolute; left:8%; right:8%; top:-6px; bottom:16px; border-radius:50% 50% 45% 45%;
-    background:radial-gradient(circle at 35% 30%,#e9473f,#8c0d14 75%); border:5px solid var(--gold-dark);
-    display:flex; align-items:center; justify-content:center; font-size:22px; font-weight:700; color:var(--gold);
-    transition:transform .7s cubic-bezier(.4,1.4,.6,1), opacity .5s; cursor:pointer; }
-  .lid.open { transform:translateY(-150px) rotate(-14deg); opacity:0; pointer-events:none; }
+  .app { min-height:100vh; min-height:100dvh; display:grid; gap:calc(var(--U)*2) calc(var(--U)*4);
+    grid-template-areas:"head" "stage" "table" "foot"; padding:max(14px, env(safe-area-inset-top)) 16px 10px; max-width:640px; margin:0 auto; }
+  header { grid-area:head; text-align:center; }
+  .stage { grid-area:stage; display:flex; flex-direction:column; align-items:center; gap:14px; }
+  .table { grid-area:table; }
+  footer { grid-area:foot; text-align:center; font-size:12px; opacity:.5; padding:6px; }
+
+  h1 { margin:0; font-family:Georgia,"Times New Roman",serif; font-weight:800; letter-spacing:1px;
+    font-size:clamp(28px, calc(var(--U)*5.2), 56px); cursor:default;
+    background:linear-gradient(180deg,#fff3c4 10%,var(--gold) 50%,#d99a1a 90%); -webkit-background-clip:text; background-clip:text; color:transparent;
+    filter:drop-shadow(0 3px 0 rgba(60,0,0,.55)); }
+  .sub { margin-top:4px; font-size:clamp(12px, calc(var(--U)*1.5), 16px); letter-spacing:4px; color:var(--gold-2); opacity:.8; text-transform:uppercase; }
+  .sub::before, .sub::after { content:"✦"; margin:0 10px; color:var(--gold); }
+
+  /* Đĩa + bát */
+  .bowl { position:relative; width:min(86vw, 380px); aspect-ratio:1; }
+  .plate { position:absolute; inset:0; border-radius:50%;
+    background:radial-gradient(circle at 50% 45%, #fffdf6 0 52%, #f3e3bd 53% 60%, #fffaf0 61% 64%, #e9d29c 65% 100%);
+    box-shadow:0 0 0 6px var(--gold-dark), 0 0 0 9px #7a4a05, 0 18px 40px rgba(0,0,0,.45), inset 0 -8px 20px rgba(120,80,20,.25); }
+  .plate::before { content:""; position:absolute; inset:10%; border-radius:50%; border:2px dashed rgba(184,134,11,.45); }
+  .die { position:absolute; width:27%; aspect-ratio:1; border-radius:18%;
+    background:linear-gradient(145deg,#ffffff,#ece6da); display:flex; align-items:center; justify-content:center;
+    font-size:calc(min(86vw,380px)*0.17);
+    box-shadow:0 2px 0 #d6cdbb, 0 6px 0 #b9ae98, 0 12px 18px rgba(60,30,0,.35); transition:transform .3s; }
+  #d0 { left:36.5%; top:18%; } #d1 { left:19%; top:50%; } #d2 { left:54%; top:50%; }
+  .lid { position:absolute; inset:-3%; border-radius:50%; cursor:pointer;
+    background:
+      radial-gradient(circle at 38% 30%, rgba(255,255,255,.45), transparent 22%),
+      radial-gradient(circle at 50% 50%, #d8343a 0 38%, #a10f17 39% 41%, #c4232b 42% 70%, #7d0a10 100%);
+    box-shadow:0 0 0 6px var(--gold), 0 0 0 10px var(--gold-dark), 0 22px 40px rgba(0,0,0,.5), inset 0 -14px 30px rgba(0,0,0,.35);
+    display:flex; align-items:center; justify-content:center;
+    transition:transform .75s cubic-bezier(.35,1.35,.55,1), opacity .55s; }
+  .lid::before { content:""; position:absolute; inset:14%; border-radius:50%; border:3px solid rgba(255,214,110,.75);
+    box-shadow:inset 0 0 0 7px rgba(255,214,110,.18); }
+  .lid span { position:relative; font-family:Georgia,serif; font-weight:800; color:var(--gold-2);
+    font-size:calc(min(86vw,380px)*0.085); letter-spacing:2px; text-shadow:0 2px 0 #5e070c; text-align:center; line-height:1.15; }
+  .lid.open { transform:translate(30%,-120%) rotate(18deg) scale(.9); opacity:0; pointer-events:none; }
   .lid.shake { animation:shake .11s infinite; }
-  @keyframes shake { 0%{transform:translate(-6px,-3px) rotate(-4deg)} 50%{transform:translate(6px,3px) rotate(4deg)} 100%{transform:translate(-6px,-3px) rotate(-4deg)} }
+  @keyframes shake { 0%{transform:translate(-3%,-1.5%) rotate(-4deg)} 50%{transform:translate(3%,1.5%) rotate(4deg)} 100%{transform:translate(-3%,-1.5%) rotate(-4deg)} }
 
-  .msg { text-align:center; min-height:28px; font-size:19px; font-weight:600; margin-bottom:12px; }
-  .board { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:14px; }
-  .cell { background:var(--cream); color:var(--ink); border-radius:14px; padding:10px 6px; text-align:center;
-    border:4px solid var(--gold-dark); cursor:pointer; transition:transform .1s; }
+  .msg { margin-top:12px; text-align:center; min-height:1.4em; font-size:clamp(18px, calc(var(--U)*2.6), 30px); font-weight:700; color:#fff;
+    text-shadow:0 2px 0 rgba(0,0,0,.35); }
+  .actions { display:flex; gap:12px; justify-content:center; }
+  .btn { border:none; border-radius:999px; padding:14px 30px; font-size:clamp(17px, calc(var(--U)*2), 22px); font-weight:800; cursor:pointer; letter-spacing:.5px; }
+  .btn-main { background:linear-gradient(180deg,var(--gold-2),var(--gold) 55%,#e0a91f); color:#6a0a0f;
+    box-shadow:0 5px 0 #9c6b06, 0 10px 18px rgba(0,0,0,.35); }
+  .btn-main:active { transform:translateY(3px); box-shadow:0 2px 0 #9c6b06; }
+  .btn-main:disabled { opacity:.55; }
+  .btn-sec { background:rgba(0,0,0,.22); color:var(--gold-2); box-shadow:inset 0 0 0 2px rgba(245,197,66,.7); }
+  .history { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; min-height:34px; max-width:100%;
+    font-size:clamp(18px, calc(var(--U)*2), 24px); }
+  .history span { background:rgba(0,0,0,.22); border-radius:10px; padding:3px 8px; box-shadow:inset 0 0 0 1px rgba(245,197,66,.3); }
+  .history span:first-child { box-shadow:inset 0 0 0 2px var(--gold); }
+
+  /* Bàn cược */
+  .mat { background:linear-gradient(180deg,#8e0d14,#6d0910); border-radius:22px; padding:clamp(10px, calc(var(--U)*1.8), 22px);
+    box-shadow:0 0 0 4px var(--gold-dark), 0 0 0 7px #6b4204, 0 20px 40px rgba(0,0,0,.45), inset 0 0 40px rgba(0,0,0,.35); }
+  .board { display:grid; grid-template-columns:repeat(3,1fr); gap:clamp(8px, calc(var(--U)*1.6), 18px); }
+  .cell { position:relative; background:radial-gradient(circle at 50% 35%, #fffdf5, var(--cream) 60%, #f3deae);
+    color:var(--ink); border-radius:16px; padding:clamp(8px, calc(var(--U)*1.4), 18px) 6px; text-align:center; cursor:pointer;
+    box-shadow:inset 0 0 0 3px var(--gold-dark), inset 0 0 0 7px var(--cream), inset 0 0 0 8px rgba(184,134,11,.5), 0 6px 12px rgba(0,0,0,.3);
+    transition:transform .12s, box-shadow .2s; display:flex; flex-direction:column; align-items:center; justify-content:center; }
   .cell:active { transform:scale(.97); }
-  .cell .ico { font-size:52px; line-height:1.1; } .cell .name { font-weight:700; font-size:17px; }
-  .cell.pick { border-color:#1565c0; box-shadow:0 0 0 4px #64b5f6; }
-  .cell.win { border-color:#2e7d32; box-shadow:0 0 0 4px #66bb6a; }
+  .cell .ico { font-size:clamp(46px, calc(var(--U)*8.5), 110px); line-height:1.15; filter:drop-shadow(0 4px 3px rgba(80,40,0,.25)); }
+  .cell .name { font-family:Georgia,serif; font-weight:800; font-size:clamp(16px, calc(var(--U)*2.3), 28px); margin-top:2px; color:#7a0b11; }
+  .cell.pick { box-shadow:inset 0 0 0 4px #1e88e5, inset 0 0 0 8px var(--cream), 0 0 0 4px #90caf9, 0 6px 12px rgba(0,0,0,.3); }
+  .cell.win { box-shadow:inset 0 0 0 4px #2e7d32, inset 0 0 0 8px var(--cream), 0 0 0 5px #9ccc65, 0 0 26px rgba(255,235,120,.8); animation:pop .5s; }
+  @keyframes pop { 40% { transform:scale(1.06); } }
+  .art svg { width:1.15em; height:1.15em; display:inline-block; vertical-align:-0.2em; }
 
-  .actions { display:flex; gap:10px; justify-content:center; margin-bottom:14px; flex-wrap:wrap; }
-  .btn { border:none; border-radius:10px; padding:13px 24px; font-size:17px; font-weight:700; cursor:pointer; }
-  .btn-main { background:var(--gold); color:var(--red-dark); box-shadow:0 4px 0 var(--gold-dark); }
-  .btn-main:disabled { opacity:.5; }
-  .btn-sec { background:rgba(255,255,255,.15); color:#fff; }
-  .history { display:flex; flex-wrap:wrap; gap:6px; font-size:22px; justify-content:center; min-height:30px; }
-  .history span { background:rgba(255,255,255,.12); border-radius:8px; padding:2px 6px; }
-  footer { text-align:center; font-size:12px; opacity:.55; margin-top:18px; padding:8px; }
+  /* iPad / màn hình ngang: 2 cột, vừa khít một màn hình */
+  @media (orientation: landscape) and (min-width: 820px) {
+    .app { max-width:none; height:100vh; height:100dvh; grid-template-columns:1fr 1.15fr;
+      grid-template-rows:auto 1fr auto; grid-template-areas:"head head" "stage table" "foot foot";
+      padding:max(16px, env(safe-area-inset-top)) clamp(24px, 4vw, 64px) 8px; }
+    .stage { justify-content:center; }
+    .table { display:flex; align-items:center; }
+    .mat { width:100%; }
+    .bowl { width:min(40vw, 54vh); }
+    .die { font-size:calc(min(40vw,54vh)*0.17); }
+    .lid span { font-size:calc(min(40vw,54vh)*0.085); }
+    .cell { aspect-ratio:1/1.02; }
+  }
+  /* iPad dọc: bát và bàn to hơn */
+  @media (orientation: portrait) and (min-width: 700px) {
+    .app { max-width:760px; }
+    .bowl { width:min(56vw, 44vh); }
+    .die { font-size:calc(min(56vw,44vh)*0.17); }
+    .lid span { font-size:calc(min(56vw,44vh)*0.085); }
+    .cell .ico { font-size:clamp(60px, 10vw, 110px); }
+    .cell .name { font-size:clamp(20px, 3vw, 30px); }
+  }
 
   /* Dấu hiệu bí mật: chấm nhỏ gần như không thấy */
   #tell { position:fixed; bottom:4px; right:6px; font-size:10px; color:rgba(255,255,255,.18); pointer-events:none; }
@@ -72,23 +142,27 @@
 </head>
 <body>
 <button id="snd" aria-label="Âm thanh">🔊</button>
-<div class="wrap">
-  <h1 id="title">🎲 Bầu Cua Tôm Cá 🎲</h1>
+<div class="app">
+  <header>
+    <h1 id="title">Bầu Cua Tôm Cá</h1>
+    <div class="sub">Chúc mừng năm mới</div>
+  </header>
 
-  <div class="bowl" id="bowl">
-    <div class="plate"><div class="die" id="d0">❓</div><div class="die" id="d1">❓</div><div class="die" id="d2">❓</div></div>
-    <div class="lid" id="lid">BẦU CUA</div>
-  </div>
+  <section class="stage">
+    <div class="bowl" id="bowl">
+      <div class="plate"><div class="die" id="d0"></div><div class="die" id="d1"></div><div class="die" id="d2"></div></div>
+      <div class="lid" id="lid"><span>BẦU<br>CUA</span></div>
+    </div>
+    <div class="msg" id="msg">Mời bạn chọn một con vật!</div>
+    <div class="actions">
+      <button class="btn btn-main" id="roll">🥣 Lắc</button>
+      <button class="btn btn-sec" id="open">Mở bát</button>
+    </div>
+    <div class="history" id="history"></div>
+  </section>
 
-  <div class="msg" id="msg">Mời bạn chọn một con vật!</div>
-  <div class="board" id="board"></div>
+  <section class="table"><div class="mat"><div class="board" id="board"></div></div></section>
 
-  <div class="actions">
-    <button class="btn btn-main" id="roll">🥣 Lắc</button>
-    <button class="btn btn-sec" id="open">Mở bát</button>
-  </div>
-
-  <div class="history" id="history"></div>
   <footer id="foot">Bầu Cua Tôm Cá · chúc mừng năm mới</footer>
 </div>
 <div id="tell"></div>
@@ -219,6 +293,12 @@ const S = [
 ];
 const $ = id => document.getElementById(id);
 const sym = id => S.find(s => s.id === id);
+// Quả bầu hồ lô vẽ riêng (thay cho emoji bí ngô)
+const GOURD = '<svg viewBox="0 0 100 100"><defs><radialGradient id="gg" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#e3ef9a"/><stop offset=".6" stop-color="#8fb33a"/><stop offset="1" stop-color="#4f7a1e"/></radialGradient></defs>'
+  + '<path d="M50 9 C52 6 57 5 60 7" stroke="#6b4a1e" stroke-width="3.5" fill="none" stroke-linecap="round"/><path d="M50 10 L50 16" stroke="#6b4a1e" stroke-width="4" stroke-linecap="round"/>'
+  + '<ellipse cx="50" cy="31" rx="14" ry="16" fill="url(#gg)"/><rect x="44" y="42" width="12" height="10" fill="#8fb33a"/><ellipse cx="50" cy="69" rx="25" ry="24" fill="url(#gg)"/>'
+  + '<path d="M60 9 q10 -2 12 6 q-9 3 -12 -6z" fill="#5c9a2c"/><ellipse cx="42" cy="62" rx="6" ry="9" fill="#fff" opacity=".35"/><ellipse cx="45" cy="26" rx="3.5" ry="5" fill="#fff" opacity=".35"/></svg>';
+const art = id => `<span class="art">${id === 'bau' ? GOURD : sym(id).ico}</span>`;
 const rnd = () => S[crypto.getRandomValues(new Uint32Array(1))[0] % 6].id;
 
 const CFG_KEY = 'bc_cfg_v1';
@@ -268,10 +348,10 @@ function onHold(el, ms, fn, onTap) {
 S.forEach(s => {
   const el = document.createElement('div');
   el.className = 'cell'; el.dataset.id = s.id;
-  el.innerHTML = `<div class="ico">${s.ico}</div><div class="name">${s.name}</div>`;
+  el.innerHTML = `<div class="ico">${art(s.id)}</div><div class="name">${s.name}</div>`;
   onHold(el, 1000,
     () => { if (cfg.hold && queue.length < 3) { queue.push(s.id); invalidate(); if (navigator.vibrate) navigator.vibrate(15); } },
-    () => { if (rolling) return; picked = s.id; clearMarks(); el.classList.add('pick'); $('msg').textContent = `Bạn đã chọn ${s.ico} ${s.name}`; });
+    () => { if (rolling) return; picked = s.id; clearMarks(); el.classList.add('pick'); $('msg').textContent = `Bạn đã chọn ${s.name}`; });
   $('board').appendChild(el);
 });
 function clearMarks() { document.querySelectorAll('.cell').forEach(c => c.classList.remove('pick','win')); }
@@ -333,7 +413,7 @@ updateTell();
 const footText = $('foot').textContent;
 onHold($('foot'), 1500, () => {
   if (!cfg.peek) return;
-  $('foot').textContent = planNext().map(id => sym(id).ico).join(' ');
+  $('foot').innerHTML = planNext().map(art).join(' ');
   setTimeout(() => $('foot').textContent = footText, 1500);
 });
 
@@ -356,13 +436,13 @@ function openLid() {
   covered = false; $('lid').classList.add('open'); SFX.reveal();
   // Chốt kết quả đúng lúc mở bát: mọi cài đặt (máy điều khiển, bảng bí mật, giữ ô) trước lúc này đều có hiệu lực
   const r = consume();
-  r.forEach((id, i) => $('d'+i).textContent = sym(id).ico);
+  r.forEach((id, i) => { const d = $('d'+i); d.innerHTML = art(id); d.style.transform = `rotate(${(Math.random()*24-12).toFixed(1)}deg)`; });
   history.unshift(r); history = history.slice(0, 15);
   if (picked) { (r.includes(picked) ? SFX.win : SFX.lose)(); }
   document.querySelectorAll('.cell').forEach(c => { if (r.includes(c.dataset.id)) c.classList.add('win'); });
   const n = picked ? r.filter(x => x === picked).length : 0;
-  $('msg').textContent = picked ? (n ? `🎉 ${sym(picked).ico} ra ${n} con!` : `${sym(picked).ico} không ra rồi!`) : 'Kết quả đây!';
-  $('history').innerHTML = history.map(h => `<span>${h.map(id => sym(id).ico).join('')}</span>`).join('');
+  $('msg').textContent = picked ? (n ? `🎉 ${sym(picked).name} ra ${n} con!` : `${sym(picked).name} không ra rồi!`) : 'Kết quả đây!';
+  $('history').innerHTML = history.map(h => `<span>${h.map(art).join('')}</span>`).join('');
 }
 $('roll').onclick = roll;
 $('open').onclick = openLid;
