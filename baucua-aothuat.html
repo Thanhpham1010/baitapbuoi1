@@ -574,9 +574,15 @@ let pending = null;    // kết quả đã định cho ván tới (để xem tr�
 let picks = [], rolling = false, covered = false, history = [];
 
 // Kết quả ván tới: ưu tiên bảng bí mật, rồi hàng đợi, phần thiếu thì ngẫu nhiên
+// Logic như sòng thật:
+//  - Bát còn úp, chưa ai nhìn thấy → mọi lệnh ép (máy điều khiển, bảng bí mật, giữ ô) đổi được kết quả ván này.
+//  - Đã hé nắp (nhìn thấy xúc xắc) hoặc đã mở → kết quả ván này CHỐT, không gì đổi được nữa;
+//    lệnh ép lúc đó được giữ lại và áp dụng cho lần lắc sau.
+let locked = false, pendingSrc = { force:false, q:0 };
 function planNext() {
   if (pending) return pending;
   let r;
+  pendingSrc = { force: forceMode === 'force', q: forceMode === 'force' ? 0 : Math.min(queue.length, 3) };
   if (forceMode === 'force') r = [0,1,2].map(i => $('f'+i).value);
   else r = [...queue, rnd(), rnd(), rnd()].slice(0, 3);
   // xáo vị trí để trông tự nhiên
@@ -584,8 +590,9 @@ function planNext() {
   return pending = r;
 }
 function consume() {
-  const r = planNext(); pending = null; queue = [];
-  if (forceMode === 'force' && !cfg.sticky) { forceMode = cfg.mode = 'random'; save(); }
+  const r = planNext(); pending = null;
+  queue = queue.slice(pendingSrc.q);                       // chỉ bỏ những ô giữ đã thực sự dùng cho ván này
+  if (pendingSrc.force && forceMode === 'force' && !cfg.sticky) { forceMode = cfg.mode = 'random'; save(); }
   updateTell(); return r;
 }
 function updateTell() {
@@ -595,7 +602,7 @@ function updateTell() {
   const lost = cfg.remote && !linked;
   $('tell').innerHTML = (lost ? '<b class="lost">•</b>' : '') + (cfg.tell ? (linked ? '˚' : '') + (forceMode === 'force' && cfg.sticky ? '∞' : '') + '·'.repeat(n) : '');
 }
-function invalidate() { pending = null; updateTell(); }
+function invalidate() { if (!(locked && covered)) pending = null; updateTell(); }
 
 // Giữ lâu (long-press) tiện cho cả cảm ứng và chuột
 function onHold(el, ms, fn, onTap) {
@@ -700,8 +707,8 @@ function roll() {
   if (rolling) return;
   hideReveal();
   rolling = true; $('roll').disabled = true;
-  // Lắc lại = gieo lại: bỏ kết quả đã định từ lần hé nắp/xem trước (chế độ ép vẫn ra đúng các con đã đặt)
-  invalidate();
+  // Lắc ván mới = gieo lại từ đầu; các lệnh ép đang chờ bắt đầu có hiệu lực từ đây
+  locked = false; invalidate();
   const lid = $('lid'); lid.classList.remove('open'); lid.style.transform = ''; lid.style.opacity = ''; covered = true;
   document.querySelectorAll('.cell').forEach(c => c.classList.remove('win'));
   $('lid').classList.add('shake'); SFX.shake(1.6);
@@ -715,7 +722,7 @@ function openLid() {
   if (rolling || !covered) return;
   covered = false; $('lid').classList.add('open'); SFX.reveal();
   // Chốt kết quả đúng lúc mở bát: mọi cài đặt (máy điều khiển, bảng bí mật, giữ ô) trước lúc này đều có hiệu lực
-  const r = consume();
+  const r = consume(); locked = false;
   r.forEach((id, i) => { const d = $('d'+i); d.innerHTML = art(id); d.style.transform = `rotate(${(Math.random()*24-12).toFixed(1)}deg)`; });
   history.unshift(r); history = history.slice(0, 15);
   if (picks.length) { (r.some(x => picks.includes(x)) ? SFX.win : SFX.lose)(); }
@@ -887,6 +894,7 @@ $('open').onclick = openLid;
   lid.addEventListener('pointermove', e => {
     if (!drag || e.pointerId !== drag.id) return;
     drag.dx = e.clientX - drag.x; drag.dy = e.clientY - drag.y;
+    if (!locked && Math.hypot(drag.dx, drag.dy) > 12) { showUnder(); locked = true; }   // bắt đầu hé thấy xúc xắc → chốt ván này
     lid.style.transform = `translate(${drag.dx}px, ${drag.dy}px) rotate(${drag.dx * 0.04}deg)`;
   });
   const end = e => {
@@ -979,7 +987,7 @@ function handleRemote(m) {
 function pushState(force) {
   if (!conns.size) return;
   const st = { t:'state', mode: forceMode, f: cfg.f, sticky: cfg.sticky, queue, picks, picked: picks[0] || null, rolling, covered,
-    next: planNext(), last: history[0] || null, stats: cfg.stats !== false, hist: cfg.hist !== false };
+    next: planNext(), locked: locked && covered, last: history[0] || null, stats: cfg.stats !== false, hist: cfg.hist !== false };
   const j = JSON.stringify(st);
   if (!force && j === lastSent) return;
   lastSent = j; conns.forEach(c => { try { c.send(st); } catch (e) {} });

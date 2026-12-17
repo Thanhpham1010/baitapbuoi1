@@ -59,6 +59,7 @@
     <div class="card">
       <div class="kv"><span>Khán giả đã chọn</span><b id="vPicked">—</b></div>
       <div class="kv"><span>Mở bát sẽ ra</span><b id="vNext">—</b></div>
+      <div id="lockNote" class="small" style="display:none;color:#f5c542;padding:4px 0">🔒 Khán giả đã hé nắp: kết quả ván này đã chốt. Lệnh ép bây giờ sẽ áp dụng từ lần lắc sau.</div>
       <div class="kv"><span>Ván vừa rồi</span><b id="vLast">—</b></div>
       <div class="kv"><span>Chế độ</span><span id="vMode">—</span></div>
     </div>
@@ -197,6 +198,7 @@ function render() {
   const pk = picksOf(state);
   $('vPicked').innerHTML = pk.length ? pk.map(ico).join('') : '—';
   $('vNext').innerHTML = state.next ? state.next.map(ico).join(' ') : '—';
+  $('lockNote').style.display = state.locked ? '' : 'none';
   $('vLast').innerHTML = state.last ? state.last.map(ico).join(' ') : '—';
   $('vMode').innerHTML = state.mode === 'force'
     ? `Đang ép ${state.f.map(ico).join('')} · ${state.sticky ? 'mọi ván' : '1 ván'}`
