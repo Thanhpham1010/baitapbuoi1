@@ -566,6 +566,9 @@ const cfg = Object.assign({ pin:'2468', hold:true, peek:true, tell:true, mode:'r
 const save = () => localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
 
 let queue = [];        // mặt bị ép bằng thao tác giữ ô
+// Mỗi lần mở/tải lại trang luôn bắt đầu NGẪU NHIÊN: chế độ ép (kể cả 'giữ mọi ván') không tự giữ qua lần tải lại,
+// để không bị kẹt một kết quả mãi khi máy điều khiển mất mạng không tắt được.
+if (cfg.mode === 'force') { cfg.mode = 'random'; save(); }
 let forceMode = cfg.mode;
 let pending = null;    // kết quả đã định cho ván tới (để xem trước khớp với thực tế)
 let picks = [], rolling = false, covered = false, history = [];
@@ -590,7 +593,7 @@ function updateTell() {
   const linked = typeof remoteLinked === 'function' && remoteLinked();
   // Bật điều khiển từ xa mà chưa có máy điều khiển nối vào → chấm đỏ mờ (chỉ người biểu diễn để ý)
   const lost = cfg.remote && !linked;
-  $('tell').innerHTML = (lost ? '<b class="lost">•</b>' : '') + (cfg.tell ? (linked ? '˚' : '') + '·'.repeat(n) : '');
+  $('tell').innerHTML = (lost ? '<b class="lost">•</b>' : '') + (cfg.tell ? (linked ? '˚' : '') + (forceMode === 'force' && cfg.sticky ? '∞' : '') + '·'.repeat(n) : '');
 }
 function invalidate() { pending = null; updateTell(); }
 
