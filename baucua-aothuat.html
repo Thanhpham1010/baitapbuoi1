@@ -146,6 +146,31 @@
     .cell .name { font-size:clamp(20px, 3vw, 30px); }
   }
 
+  /* Phóng to kết quả khi mở bát */
+  #reveal { position:fixed; inset:0; z-index:8; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3vh;
+    background:radial-gradient(circle at 50% 50%, rgba(190,40,30,.93), rgba(60,0,4,.97) 65%); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); opacity:0; pointer-events:none; transition:opacity .35s; }
+  #reveal.show { opacity:1; pointer-events:auto; }
+  #reveal::before { content:""; position:absolute; width:140vmax; height:140vmax; left:50%; top:50%; margin:-70vmax 0 0 -70vmax;
+    background:repeating-conic-gradient(rgba(255,220,120,.16) 0 8deg, transparent 8deg 20deg); animation:spin 18s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .rv-row { position:relative; display:flex; gap:clamp(14px, 3vw, 40px); }
+  .rv-die { width:clamp(110px, min(22vw, 30vh), 260px); aspect-ratio:1; border-radius:20%;
+    background:linear-gradient(145deg,#fff,#efe7d6); display:flex; flex-direction:column; align-items:center; justify-content:center;
+    box-shadow:0 0 0 5px var(--gold), 0 0 0 9px var(--gold-dark), 0 18px 40px rgba(0,0,0,.5), 0 0 60px rgba(255,220,120,.6);
+    transform:scale(0) rotate(-25deg); }
+  #reveal.show .rv-die { animation:rvIn .6s cubic-bezier(.3,1.6,.5,1) forwards; }
+  #reveal.show .rv-die:nth-child(2) { animation-delay:.18s; } #reveal.show .rv-die:nth-child(3) { animation-delay:.36s; }
+  @keyframes rvIn { to { transform:scale(1) rotate(0); } }
+  .rv-die .ic { font-size:clamp(64px, min(13vw, 18vh), 160px); line-height:1.05; }
+  .rv-die .nm { font-family:Georgia,serif; font-weight:800; color:#7a0b11; font-size:clamp(18px, min(3.2vw, 4vh), 36px); }
+  .rv-die.hit { box-shadow:0 0 0 5px #66bb6a, 0 0 0 9px #2e7d32, 0 18px 40px rgba(0,0,0,.5), 0 0 70px rgba(140,255,140,.7); }
+  .rv-msg { position:relative; font-family:Georgia,serif; font-weight:800; color:var(--gold-2); text-align:center;
+    font-size:clamp(24px, min(5vw, 6.5vh), 60px); text-shadow:0 3px 0 #5e070c, 0 0 20px rgba(255,200,80,.6);
+    opacity:0; transform:translateY(20px); }
+  #reveal.show .rv-msg { animation:rvMsg .5s .6s forwards; }
+  @keyframes rvMsg { to { opacity:1; transform:none; } }
+  .rv-hint { position:relative; font-size:13px; color:#fff; opacity:.55; }
+
   /* Dấu hiệu bí mật: chấm nhỏ gần như không thấy */
   #tell { position:fixed; bottom:4px; right:6px; font-size:10px; color:rgba(255,255,255,.18); pointer-events:none; }
 
@@ -199,6 +224,7 @@
 
   <footer id="foot">Bầu Cua Tôm Cá · chúc mừng năm mới</footer>
 </div>
+<div id="reveal"><div class="rv-row" id="rvRow"></div><div class="rv-msg" id="rvMsg"></div><div class="rv-hint">Chạm để đóng</div></div>
 <div id="tell"></div>
 
 <!-- Vùng chạm vô hình ở góc trên bên trái: giữ 2 giây -->
@@ -455,6 +481,7 @@ onHold($('foot'), 1500, () => {
 // Lắc & mở bát
 function roll() {
   if (rolling) return;
+  hideReveal();
   rolling = true; $('roll').disabled = true;
   $('lid').classList.remove('open'); covered = true;
   document.querySelectorAll('.cell').forEach(c => c.classList.remove('win'));
@@ -479,6 +506,7 @@ function openLid() {
   $('msg').textContent = picked ? (n ? `🎉 ${sym(picked).name} ra ${n} con!` : `${sym(picked).name} không ra rồi!`) : 'Kết quả đây!';
   $('history').innerHTML = history.slice(0, 6).map(h => `<span>${h.map(art).join('')}</span>`).join('');
   addStats(r);
+  showReveal(r, n);
 }
 // ===== Thống kê kết quả (lưu trên máy) =====
 const ST_KEY = 'bc_stats_v1';
@@ -504,6 +532,18 @@ function renderStats() {
 $('stReset').onclick = () => { if (confirm('Xoá toàn bộ thống kê?')) { stats = emptyStats(); localStorage.setItem(ST_KEY, JSON.stringify(stats)); renderStats(); } };
 $('optStats').onchange = e => { cfg.stats = e.target.checked; save(); renderStats(); };
 renderStats();
+
+// ===== Phóng to kết quả =====
+let revealT = null;
+function showReveal(r, n) {
+  $('rvRow').innerHTML = r.map(id => `<div class="rv-die${picked === id ? ' hit' : ''}"><div class="ic">${art(id)}</div><div class="nm">${sym(id).name}</div></div>`).join('');
+  $('rvMsg').textContent = picked ? (n ? `🎉 ${sym(picked).name} ra ${n} con!` : `${sym(picked).name} không ra rồi!`) : '';
+  const el = $('reveal'); el.classList.remove('show'); void el.offsetWidth;   // chạy lại hiệu ứng
+  setTimeout(() => el.classList.add('show'), 450);                            // đợi nắp bát bay lên
+  clearTimeout(revealT); revealT = setTimeout(hideReveal, 4200);
+}
+function hideReveal() { clearTimeout(revealT); $('reveal').classList.remove('show'); }
+$('reveal').onclick = hideReveal;
 
 $('roll').onclick = roll;
 $('open').onclick = openLid;
