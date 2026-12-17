@@ -153,6 +153,7 @@
   #reveal::before { content:""; position:absolute; width:140vmax; height:140vmax; left:50%; top:50%; margin:-70vmax 0 0 -70vmax;
     background:repeating-conic-gradient(rgba(255,220,120,.16) 0 8deg, transparent 8deg 20deg); animation:spin 18s linear infinite; }
   @keyframes spin { to { transform:rotate(360deg); } }
+  #fw { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
   .rv-row { position:relative; display:flex; gap:clamp(14px, 3vw, 40px); }
   .rv-die { width:clamp(110px, min(22vw, 30vh), 260px); aspect-ratio:1; border-radius:20%;
     background:linear-gradient(145deg,#fff,#efe7d6); display:flex; flex-direction:column; align-items:center; justify-content:center;
@@ -224,7 +225,7 @@
 
   <footer id="foot">Bầu Cua Tôm Cá · chúc mừng năm mới</footer>
 </div>
-<div id="reveal"><div class="rv-row" id="rvRow"></div><div class="rv-msg" id="rvMsg"></div><div class="rv-hint">Chạm để đóng</div></div>
+<div id="reveal"><canvas id="fw"></canvas><div class="rv-row" id="rvRow"></div><div class="rv-msg" id="rvMsg"></div><div class="rv-hint">Chạm để đóng</div></div>
 <div id="tell"></div>
 
 <!-- Vùng chạm vô hình ở góc trên bên trái: giữ 2 giây -->
@@ -339,6 +340,15 @@ const SFX = (() => {
     },
     reveal() { if (!on) return; init(); whoosh(ctx.currentTime); },
     win() { if (!on) return; init(); const t = ctx.currentTime + 0.25; [523, 659, 784, 1047].forEach((f, i) => tone(t + i * 0.09, f, 0.35)); },
+    boom(delay = 0, big = 1) {
+      if (!on) return; init();
+      const t = ctx.currentTime + delay;
+      const src = ctx.createBufferSource(); src.buffer = noiseBuf;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(900, t); lp.frequency.exponentialRampToValueAtTime(120, t + 0.5);
+      const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.55 * big, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+      src.connect(lp).connect(g).connect(ctx.destination); src.start(t, 0, 0.5);
+      for (let k = 0; k < 14; k++) click(t + 0.15 + Math.random() * 0.7, 0.08 + Math.random() * 0.12);
+    },
     lose() { if (!on) return; init(); const t = ctx.currentTime + 0.25; tone(t, 330, 0.25, 0.15); tone(t + 0.2, 247, 0.45, 0.15); },
   };
 })();
@@ -540,7 +550,53 @@ function showReveal(r, n) {
   $('rvMsg').textContent = picked ? (n ? `🎉 ${sym(picked).name} ra ${n} con!` : `${sym(picked).name} không ra rồi!`) : '';
   const el = $('reveal'); el.classList.remove('show'); void el.offsetWidth;   // chạy lại hiệu ứng
   setTimeout(() => el.classList.add('show'), 450);                            // đợi nắp bát bay lên
-  clearTimeout(revealT); revealT = setTimeout(hideReveal, 4200);
+  clearTimeout(revealT); revealT = setTimeout(hideReveal, n ? 5200 : 4200);
+  if (n) setTimeout(() => fireworks(n), 700);
+}
+
+// ===== Pháo hoa khi trúng (vẽ trên canvas) =====
+let fwRun = null;
+function fireworks(n) {
+  const cv = $('fw'), dpr = Math.min(2, window.devicePixelRatio || 1);
+  const W = cv.width = innerWidth * dpr, H = cv.height = innerHeight * dpr, g = cv.getContext('2d');
+  const COLORS = ['#ffd54a','#ff5252','#ff9f1a','#7cff8a','#5ec8ff','#ff7ae0','#ffffff'];
+  const rockets = [], parts = [];
+  const bursts = 3 + n * 3;                                 // trúng càng nhiều, pháo càng nhiều
+  for (let i = 0; i < bursts; i++) {
+    const delay = i * (2600 / bursts) + Math.random() * 200;
+    setTimeout(() => {
+      rockets.push({ x: W * (0.12 + Math.random() * 0.76), y: H, vx: (Math.random() - .5) * 2 * dpr,
+        vy: -(H * (0.016 + Math.random() * 0.006)), ty: H * (0.12 + Math.random() * 0.35), c: COLORS[Math.random() * COLORS.length | 0] });
+    }, delay);
+  }
+  function explode(r) {
+    const cnt = 60 + n * 20, sp = (3 + Math.random() * 2.5) * dpr, c2 = COLORS[Math.random() * COLORS.length | 0];
+    for (let i = 0; i < cnt; i++) {
+      const a = Math.PI * 2 * i / cnt, v = sp * (0.55 + Math.random() * 0.6);
+      parts.push({ x: r.x, y: r.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, c: Math.random() < .5 ? r.c : c2, s: (1.6 + Math.random() * 1.6) * dpr });
+    }
+    SFX.boom(0, 0.6 + Math.random() * 0.4);
+  }
+  cancelAnimationFrame(fwRun);
+  const t0 = performance.now();
+  (function frame(now) {
+    g.globalCompositeOperation = 'destination-out'; g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(0, 0, W, H);   // để lại vệt mờ
+    g.globalCompositeOperation = 'lighter';
+    for (let i = rockets.length - 1; i >= 0; i--) {
+      const r = rockets[i]; r.x += r.vx; r.y += r.vy; r.vy *= 0.985;
+      g.fillStyle = '#ffe9a8'; g.beginPath(); g.arc(r.x, r.y, 2.4 * dpr, 0, 7); g.fill();
+      if (r.y <= r.ty || r.vy > -1) { explode(r); rockets.splice(i, 1); }
+    }
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const p = parts[i]; p.x += p.vx; p.y += p.vy; p.vx *= 0.975; p.vy = p.vy * 0.975 + 0.06 * dpr; p.life -= 0.012;
+      if (p.life <= 0) { parts.splice(i, 1); continue; }
+      g.globalAlpha = Math.min(1, p.life * 1.4); g.fillStyle = p.c;
+      g.beginPath(); g.arc(p.x, p.y, p.s * (0.6 + p.life * 0.4), 0, 7); g.fill();
+    }
+    g.globalAlpha = 1;
+    if (now - t0 < 5200 && $('reveal').classList.contains('show')) fwRun = requestAnimationFrame(frame);
+    else g.clearRect(0, 0, W, H);
+  })(t0);
 }
 function hideReveal() { clearTimeout(revealT); $('reveal').classList.remove('show'); }
 $('reveal').onclick = hideReveal;
