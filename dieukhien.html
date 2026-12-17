@@ -84,6 +84,13 @@
       <div class="row"><button class="btn" id="clearPick">Xoá lựa chọn của khán giả</button></div>
     </div>
 
+    <div class="card">
+      <h2>Màn hình khán giả</h2>
+      <label><input type="checkbox" id="uiStats"> Hiện bảng thống kê</label>
+      <label><input type="checkbox" id="uiHist"> Hiện lịch sử các ván</label>
+      <p class="small">Mẹo: khi ép kết quả nhiều ván liền, nên ẩn hai mục này để khán giả không nhận ra quy luật.</p>
+    </div>
+
     <div class="row"><button class="btn red" id="logout">Ngắt kết nối</button></div>
     <p class="small">Giữ màn hình máy này luôn sáng trong lúc biểu diễn. Nếu mất mạng, trang sẽ tự kết nối lại.</p>
   </div>
@@ -91,6 +98,7 @@
 
 <script src="peerjs.min.js"></script>
 <script>
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
 const S = [
   {id:'nai',img:'deer',n:'Nai'},{id:'bau',img:'gourd',n:'Bầu'},{id:'ga',img:'rooster',n:'Gà'},
   {id:'ca',img:'fish',n:'Cá'},{id:'cua',img:'crab',n:'Cua'},{id:'tom',img:'shrimp',n:'Tôm'},
@@ -178,6 +186,8 @@ $('sticky').onchange = () => { if (state && state.mode === 'force') send({ t:'se
 $('roll').onclick = () => send({ t:'roll' });
 $('open').onclick = () => send({ t:'open' });
 $('clearPick').onclick = () => send({ t:'clearPick' });
+$('uiStats').onchange = e => send({ t:'ui', stats: e.target.checked });
+$('uiHist').onchange = e => send({ t:'ui', hist: e.target.checked });
 $('connect').onclick = connect;
 $('logout').onclick = () => { want = false; cleanup(); showCtl(false); setStatus('Đã ngắt kết nối'); };
 
@@ -192,6 +202,8 @@ function render() {
     ? `Đang ép ${state.f.map(ico).join('')} · ${state.sticky ? 'mọi ván' : '1 ván'}`
     : (state.queue.length ? `Ngẫu nhiên + giữ ô ${state.queue.map(ico).join('')}` : 'Ngẫu nhiên');
   $('sticky').checked = state.sticky;
+  if (typeof state.stats === 'boolean') $('uiStats').checked = state.stats;
+  if (typeof state.hist === 'boolean') $('uiHist').checked = state.hist;
   $('roll').disabled = state.rolling;
   $('open').disabled = state.rolling || !state.covered;
 }

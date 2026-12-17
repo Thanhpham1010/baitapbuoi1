@@ -240,6 +240,7 @@
   .rv-hint { position:relative; font-size:13px; color:#fff; opacity:.55; }
 
   /* Dấu hiệu bí mật: chấm nhỏ gần như không thấy */
+  #tell .lost { color:rgba(255,70,70,.55); font-size:14px; font-weight:400; }
   #tell { position:fixed; bottom:4px; right:6px; font-size:10px; color:rgba(255,255,255,.18); pointer-events:none; }
 
   /* Bảng điều khiển bí mật */
@@ -323,6 +324,7 @@
     <label><input type="checkbox" id="optPeek"> Giữ 1,5 giây dòng chữ cuối trang → xem trước kết quả</label>
     <label><input type="checkbox" id="optTell"> Hiện chấm mờ góc phải dưới (số mặt đang ép)</label>
     <label><input type="checkbox" id="optStats"> Hiện bảng thống kê cho khán giả</label>
+    <label><input type="checkbox" id="optHist"> Hiện lịch sử các ván (dưới nút Lắc)</label>
     <label><input type="checkbox" id="optShake"> Lắc máy để lắc bát</label>
     <div style="margin:4px 0 8px 26px">
       <div class="row" style="align-items:center;margin-bottom:4px">
@@ -359,6 +361,7 @@
 
 <script src="peerjs.min.js"></script>
 <script>
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
 // ===== Âm thanh (tự tổng hợp bằng Web Audio, không cần file âm thanh) =====
 const SFX = (() => {
   let ctx = null, noiseBuf = null;
@@ -585,7 +588,9 @@ function consume() {
 function updateTell() {
   const n = forceMode === 'force' ? 3 : queue.length;
   const linked = typeof remoteLinked === 'function' && remoteLinked();
-  $('tell').textContent = cfg.tell ? (linked ? '˚' : '') + '·'.repeat(n) : '';
+  // Bật điều khiển từ xa mà chưa có máy điều khiển nối vào → chấm đỏ mờ (chỉ người biểu diễn để ý)
+  const lost = cfg.remote && !linked;
+  $('tell').innerHTML = (lost ? '<b class="lost">•</b>' : '') + (cfg.tell ? (linked ? '˚' : '') + '·'.repeat(n) : '');
 }
 function invalidate() { pending = null; updateTell(); }
 
@@ -726,6 +731,7 @@ function addStats(r) {
 }
 function renderStats() {
   $('stats').classList.toggle('hidden', cfg.stats === false);
+  $('history').style.visibility = cfg.hist === false ? 'hidden' : '';
   $('stRounds').textContent = `${stats.rounds} ván · ${stats.rounds * 3} mặt`;
   const total = stats.rounds * 3, max = Math.max(1, ...S.map(x => stats.counts[x.id]));
   $('stGrid').innerHTML = S.map(x => {
@@ -738,6 +744,7 @@ function renderStats() {
 }
 $('stReset').onclick = () => { if (confirm('Xoá toàn bộ thống kê?')) { stats = emptyStats(); localStorage.setItem(ST_KEY, JSON.stringify(stats)); renderStats(); } };
 $('optStats').onchange = e => { cfg.stats = e.target.checked; save(); renderStats(); };
+$('optHist').onchange = e => { cfg.hist = e.target.checked; save(); renderStats(); };
 renderStats();
 
 // ===== Phóng to kết quả =====
@@ -957,13 +964,17 @@ function handleRemote(m) {
     case 'roll': roll(); break;
     case 'open': openLid(); break;
     case 'clearPick': picks = []; clearMarks(); break;
+    case 'ui':
+      if (typeof m.stats === 'boolean') cfg.stats = m.stats;
+      if (typeof m.hist === 'boolean') cfg.hist = m.hist;
+      save(); renderStats(); break;
   }
   pushState(true);
 }
 function pushState(force) {
   if (!conns.size) return;
   const st = { t:'state', mode: forceMode, f: cfg.f, sticky: cfg.sticky, queue, picks, picked: picks[0] || null, rolling, covered,
-    next: planNext(), last: history[0] || null };
+    next: planNext(), last: history[0] || null, stats: cfg.stats !== false, hist: cfg.hist !== false };
   const j = JSON.stringify(st);
   if (!force && j === lastSent) return;
   lastSent = j; conns.forEach(c => { try { c.send(st); } catch (e) {} });
@@ -974,7 +985,7 @@ $('roomCode').textContent = cfg.room;
 $('optRemote').onchange = e => { cfg.remote = e.target.checked; save(); startRemote(); };
 $('newRoom').onclick = () => { cfg.room = newRoom(); save(); $('roomCode').textContent = cfg.room; startRemote(); };
 const _openSecret = openSecret;
-openSecret = function () { $('optShake').checked = cfg.shake !== false; $('optStats').checked = cfg.stats !== false; $('optRemote').checked = cfg.remote; $('roomCode').textContent = cfg.room; _openSecret(); };
+openSecret = function () { $('optShake').checked = cfg.shake !== false; $('optStats').checked = cfg.stats !== false; $('optHist').checked = cfg.hist !== false; $('optRemote').checked = cfg.remote; $('roomCode').textContent = cfg.room; _openSecret(); };
 startRemote();
 </script>
 </body>
