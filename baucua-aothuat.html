@@ -165,7 +165,18 @@
     font-size:clamp(13px, calc(var(--U)*1.7), 20px); letter-spacing:1.5px; text-transform:uppercase; white-space:nowrap;
     box-shadow:0 0 0 1.5px #e9a646, 0 2px 4px rgba(0,0,0,.3); }
   .cell.pick { box-shadow:inset 0 0 0 3px #1e88e5, inset 0 0 0 6px #f8ecd2, inset 0 0 0 7px #1e88e5, 0 0 0 3px #90caf9; }
-  .cell.win { box-shadow:inset 0 0 0 3px #2e7d32, inset 0 0 0 6px #f8ecd2, inset 0 0 0 7px #2e7d32, 0 0 0 3px #ffe27a, 0 0 24px rgba(255,220,110,.9); }
+  .cell.win { box-shadow:inset 0 0 0 3px #e0a400, inset 0 0 0 13px #7a0b11, inset 0 0 0 15px #f5c542, 0 0 0 3px #ffe27a, 0 0 30px rgba(255,210,80,.95); }
+  /* Viền bóng đèn chạy (kiểu bảng đèn sân khấu) cho con ra */
+  .bulbs { position:absolute; inset:0; pointer-events:none; opacity:0; transition:opacity .2s; z-index:2; }
+  .cell.win .bulbs { opacity:1; }
+  .cell .name { z-index:3; }
+  .bulbs i { position:absolute; width:clamp(6px, calc(var(--U)*.95), 11px); aspect-ratio:1; margin:calc(clamp(6px, calc(var(--U)*.95), 11px) / -2);
+    border-radius:50%; background:radial-gradient(circle at 35% 35%, #fff, #ffe27a 45%, #e0a400 80%); animation:chase .75s step-end infinite; }
+  .bulbs i.g1 { animation-delay:-.25s; } .bulbs i.g2 { animation-delay:-.5s; }
+  @keyframes chase {
+    0% { opacity:1; box-shadow:0 0 6px 2px rgba(255,230,120,.95), 0 0 14px 4px rgba(255,190,40,.6); }
+    33.3% { opacity:.25; box-shadow:none; }
+  }
   .cell.win .ico img { animation:winPulse .9s ease-in-out infinite alternate; }
   @keyframes winPulse { to { transform:scale(1.06); box-shadow:0 0 0 .03em #9b1b1b, 0 0 .25em rgba(255,215,90,.95); } }
 
@@ -590,10 +601,19 @@ function onHold(el, ms, fn, onTap) {
 }
 
 // Bàn
+// Bóng đèn xếp quanh viền ô (đi theo chiều kim đồng hồ để hiệu ứng chạy vòng)
+function bulbs() {
+  const pts = [], W = 8, H = 5, e = 'calc(7px + 0.2%)';
+  for (let i = 0; i < W; i++) pts.push([`calc(${e} + (100% - 2*${e}) * ${i / W})`, e]);
+  for (let i = 0; i < H; i++) pts.push([`calc(100% - ${e})`, `calc(${e} + (100% - 2*${e}) * ${i / H})`]);
+  for (let i = 0; i < W; i++) pts.push([`calc(100% - ${e} - (100% - 2*${e}) * ${i / W})`, `calc(100% - ${e})`]);
+  for (let i = 0; i < H; i++) pts.push([e, `calc(100% - ${e} - (100% - 2*${e}) * ${i / H})`]);
+  return pts.map(([x, y], i) => `<i class="g${i % 3}" style="left:${x};top:${y}"></i>`).join('');
+}
 S.forEach(s => {
   const el = document.createElement('div');
   el.className = 'cell'; el.dataset.id = s.id;
-  el.innerHTML = `<div class="ico">${art(s.id)}</div><div class="name">${s.name}</div>`;
+  el.innerHTML = `<div class="ico">${art(s.id)}</div><div class="name">${s.name}</div><div class="bulbs">${bulbs()}</div>`;
   onHold(el, 1000,
     () => { if (cfg.hold && queue.length < 3) { queue.push(s.id); invalidate(); if (navigator.vibrate) navigator.vibrate(15); } },
     () => {
