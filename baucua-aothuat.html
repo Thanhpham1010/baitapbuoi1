@@ -700,6 +700,8 @@ function roll() {
   if (rolling) return;
   hideReveal();
   rolling = true; $('roll').disabled = true;
+  // Lắc lại = gieo lại: bỏ kết quả đã định từ lần hé nắp/xem trước (chế độ ép vẫn ra đúng các con đã đặt)
+  invalidate();
   const lid = $('lid'); lid.classList.remove('open'); lid.style.transform = ''; lid.style.opacity = ''; covered = true;
   document.querySelectorAll('.cell').forEach(c => c.classList.remove('win'));
   $('lid').classList.add('shake'); SFX.shake(1.6);
