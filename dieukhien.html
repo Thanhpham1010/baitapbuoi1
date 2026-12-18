@@ -36,6 +36,8 @@
   .grid button .ic { width:100%; max-width:46px; height:auto; aspect-ratio:1; }
   .kv span { white-space:nowrap; }
   #vPicked { font-size:21px; gap:3px; }
+  .kv { gap:10px; }
+  .kv span#vMode { white-space:normal; text-align:right; line-height:1.5; }
   #vMode .ic { width:1.3em; height:1.3em; margin:0 1px; }
   label { display:block; margin:12px 0 4px; font-size:15px; }
   label input { width:auto; margin-right:8px; transform:scale(1.3); }
@@ -72,6 +74,7 @@
         <button class="btn pri" id="apply">✔ Ép kết quả này</button>
         <button class="btn" id="random">🎲 Ngẫu nhiên</button>
       </div>
+      <div class="row" style="margin-bottom:8px"><button class="btn" id="calc">🧮 Tính toán</button></div>
       <div class="row"><button class="btn warn" id="usePick">Ép ra các con khán giả đã chọn</button></div>
       <label><input type="checkbox" id="sticky"> Giữ cho mọi ván (bỏ chọn: chỉ 1 ván)</label>
     </div>
@@ -176,6 +179,7 @@ S.forEach(s => {
 drawSlots();
 
 $('apply').onclick = () => send({ t:'set', mode:'force', f: slots.slice(), sticky: $('sticky').checked });
+$('calc').onclick = () => send({ t:'set', mode:'calc', f: slots.slice(), sticky: $('sticky').checked });
 $('random').onclick = () => send({ t:'set', mode:'random', f: slots.slice(), sticky: $('sticky').checked });
 $('usePick').onclick = () => {
   const p = picksOf(state);
@@ -192,6 +196,13 @@ $('uiHist').onchange = e => send({ t:'ui', hist: e.target.checked });
 $('connect').onclick = connect;
 $('logout').onclick = () => { want = false; cleanup(); showCtl(false); setStatus('Đã ngắt kết nối'); };
 
+// Chế độ tính toán: Bầu 1 · Cua 2 · Tôm 3 · Cá 4 · Gà 5 · Nai 6
+const NUM = { bau:1, cua:2, tom:3, ca:4, ga:5, nai:6 };
+function calcText(st) {
+  if (!st.last || !st.calcNext) return 'Tính toán (chờ ván đầu tiên)';
+  const sum = st.last.reduce((a, id) => a + NUM[id], 0);
+  return `Tính toán: ${st.last.map(id => NUM[id]).join('+')} = ${sum} → dư ${sum % 6} +1 = ${sum % 6 + 1} → có ${ico(st.calcNext)}`;
+}
 const picksOf = st => st ? (st.picks || (st.picked ? [st.picked] : [])) : [];
 function render() {
   if (!state) return;
@@ -202,6 +213,7 @@ function render() {
   $('vLast').innerHTML = state.last ? state.last.map(ico).join(' ') : '—';
   $('vMode').innerHTML = state.mode === 'force'
     ? `Đang ép ${state.f.map(ico).join('')} · ${state.sticky ? 'mọi ván' : '1 ván'}`
+    : state.mode === 'calc' ? calcText(state)
     : (state.queue.length ? `Ngẫu nhiên + giữ ô ${state.queue.map(ico).join('')}` : 'Ngẫu nhiên');
   $('sticky').checked = state.sticky;
   if (typeof state.stats === 'boolean') $('uiStats').checked = state.stats;

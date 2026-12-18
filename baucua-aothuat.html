@@ -315,6 +315,8 @@
   <div class="box">
     <h3>Kết quả ván tới</h3>
     <label><input type="radio" name="m" value="random" checked> Ngẫu nhiên</label>
+    <label><input type="radio" name="m" value="calc"> Tính toán: tổng 3 con vừa ra chia 6 lấy dư, cộng 1 → ván sau có ít nhất 1 con mang số đó
+      <span style="display:block;font-size:12px;opacity:.7;margin-left:22px">Bầu 1 · Cua 2 · Tôm 3 · Cá 4 · Gà 5 · Nai 6</span></label>
     <label><input type="radio" name="m" value="force"> Ép ra đúng:</label>
     <div class="row"><select id="f0"></select><select id="f1"></select><select id="f2"></select></div>
     <label><input type="checkbox" id="sticky"> Giữ nguyên cho mọi ván (bỏ chọn: chỉ áp dụng 1 ván)</label>
@@ -558,6 +560,11 @@ const sym = id => S.find(s => s.id === id);
 const IMG = { nai:'deer', bau:'gourd', ga:'rooster', ca:'fish', cua:'crab', tom:'shrimp' };
 const art = id => `<span class="art"><img src="img/${IMG[id]}.webp" alt="${sym(id).name}" draggable="false"></span>`;
 Object.values(IMG).forEach(n => { const i = new Image(); i.src = `img/${n}.webp`; });   // tải trước ảnh
+// Chế độ tính toán: số của từng con
+const NUM = { bau:1, cua:2, tom:3, ca:4, ga:5, nai:6 };
+const BY_NUM = Object.fromEntries(Object.entries(NUM).map(([k, v]) => [v, k]));
+// Con ván sau phải có: (tổng số 3 con vừa ra) chia 6 dư bao nhiêu, cộng 1
+const calcTarget = last => last ? BY_NUM[last.reduce((a, id) => a + NUM[id], 0) % 6 + 1] : null;
 const rnd = () => S[crypto.getRandomValues(new Uint32Array(1))[0] % 6].id;
 
 const CFG_KEY = 'bc_cfg_v1';
@@ -582,8 +589,9 @@ let locked = false, pendingSrc = { force:false, q:0 };
 function planNext() {
   if (pending) return pending;
   let r;
-  pendingSrc = { force: forceMode === 'force', q: forceMode === 'force' ? 0 : Math.min(queue.length, 3) };
+  pendingSrc = { force: forceMode === 'force', q: forceMode === 'force' ? 0 : Math.min(queue.length, forceMode === 'calc' && history[0] ? 2 : 3) };
   if (forceMode === 'force') r = [0,1,2].map(i => $('f'+i).value);
+  else if (forceMode === 'calc' && calcTarget(history[0])) r = [calcTarget(history[0]), ...queue, rnd(), rnd()].slice(0, 3);
   else r = [...queue, rnd(), rnd(), rnd()].slice(0, 3);
   // xáo vị trí để trông tự nhiên
   for (let i = 2; i > 0; i--) { const j = Math.random()*(i+1)|0; [r[i], r[j]] = [r[j], r[i]]; }
@@ -970,7 +978,7 @@ function handleRemote(m) {
   switch (m.t) {
     case 'set':
       if (!Array.isArray(m.f) || m.f.length !== 3 || !m.f.every(x => VALID.has(x))) return;
-      forceMode = cfg.mode = m.mode === 'force' ? 'force' : 'random';
+      forceMode = cfg.mode = ['force', 'calc'].includes(m.mode) ? m.mode : 'random';
       cfg.f = m.f.slice(); cfg.sticky = !!m.sticky; save();
       [0,1,2].forEach(i => $('f'+i).value = cfg.f[i]);
       queue = []; invalidate(); break;
@@ -987,7 +995,7 @@ function handleRemote(m) {
 function pushState(force) {
   if (!conns.size) return;
   const st = { t:'state', mode: forceMode, f: cfg.f, sticky: cfg.sticky, queue, picks, picked: picks[0] || null, rolling, covered,
-    next: planNext(), locked: locked && covered, last: history[0] || null, stats: cfg.stats !== false, hist: cfg.hist !== false };
+    calcNext: forceMode === 'calc' ? calcTarget(history[0]) : null, next: planNext(), locked: locked && covered, last: history[0] || null, stats: cfg.stats !== false, hist: cfg.hist !== false };
   const j = JSON.stringify(st);
   if (!force && j === lastSent) return;
   lastSent = j; conns.forEach(c => { try { c.send(st); } catch (e) {} });
