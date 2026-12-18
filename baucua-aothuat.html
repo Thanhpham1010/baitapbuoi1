@@ -186,7 +186,7 @@
   /* Điện thoại dọc: thu gọn để tiêu đề, bát, nút và bàn con vật nằm gọn trong một màn hình
      (vuốt trên bát là để gạt nắp nên khó cuộn trang; bảng thống kê ở dưới, cuộn xuống mới thấy) */
   @media (max-width: 600px) and (orientation: portrait) {
-    .app { --bw: clamp(180px, min(74vw, calc(100dvh - 432px)), 330px);
+    .app { --bw: clamp(180px, min(74vw, calc(100vh - 432px)), 330px);   /* iOS cũ không hiểu dvh */
       gap:8px; padding:max(8px, env(safe-area-inset-top)) 12px 8px; }
     header { padding-top:44px; }               /* tiêu đề nằm dưới hai nút nhạc/âm thanh */
     h1 { font-size:clamp(24px, 7.4vw, 34px); }
@@ -203,6 +203,8 @@
     .cell { aspect-ratio:1.25/1; min-width:0; }
     .cell .ico { font-size:clamp(34px, 11vw, 62px); }
   }
+  @supports (height: 100dvh) { @media (max-width: 600px) and (orientation: portrait) {
+    .app { --bw: clamp(180px, min(74vw, calc(100dvh - 432px)), 330px); } } }
 
   /* iPad / màn hình ngang: 2 cột, vừa khít một màn hình */
   @media (orientation: landscape) and (min-width: 820px) {
