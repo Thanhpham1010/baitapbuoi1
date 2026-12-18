@@ -1,7 +1,7 @@
 // Cho phép chơi khi mất mạng: lưu sẵn các tệp của game trên máy.
 // Có mạng thì luôn lấy bản mới nhất (tối đa chờ 3 giây), mất mạng thì dùng bản đã lưu.
 const CACHE = 'baucua-v1';
-const FILES = ['./', 'baucua-aothuat.html', 'dieukhien.html', 'baucua.html', 'peerjs.min.js',
+const FILES = ['./', 'index.html', 'ghichu.html', 'baucua-aothuat.html', 'dieukhien.html', 'peerjs.min.js',
   'icons/icon-32.png', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
   'img/deer.webp', 'img/gourd.webp', 'img/rooster.webp', 'img/fish.webp', 'img/crab.webp', 'img/shrimp.webp'];
 

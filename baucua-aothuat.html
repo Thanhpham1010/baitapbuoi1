@@ -347,7 +347,7 @@
     <p style="margin:6px 0">Mã phòng: <b id="roomCode" style="font-size:20px;letter-spacing:2px"></b>
       <button class="btn btn-sec" id="newRoom" style="padding:4px 10px;font-size:13px">Đổi mã</button></p>
     <p class="small">Trạng thái: <span id="rStatus">—</span></p>
-    <p class="small">Trên máy điều khiển, mở trang <b>dieukhien.html</b> rồi nhập mã phòng và mã PIN của máy này.
+    <p class="small">Trên máy điều khiển, mở trang <b id="ctlName">ghichu.html</b> rồi nhập mã phòng và mã PIN của máy này.
       Muốn khán giả không thể chạm nhầm thì bỏ chọn 3 phím tắt ở trên, chỉ điều khiển bằng máy kia.</p>
     <hr>
     <h3>Đổi mã PIN</h3>
@@ -1003,6 +1003,8 @@ function pushState(force) {
 setInterval(() => pushState(false), 300);
 
 $('roomCode').textContent = cfg.room;
+// Tên trang điều khiển ở nơi đang chạy (bản cũ: dieukhien.html, bản mới: ghichu.html)
+if (/baucua-aothuat\.html$/.test(location.pathname)) $('ctlName').textContent = 'dieukhien.html';
 $('optRemote').onchange = e => { cfg.remote = e.target.checked; save(); startRemote(); };
 $('newRoom').onclick = () => { cfg.room = newRoom(); save(); $('roomCode').textContent = cfg.room; startRemote(); };
 const _openSecret = openSecret;
