@@ -26,6 +26,7 @@
     background-attachment:fixed; }
 
   .app { min-height:100vh; min-height:100dvh; display:grid; gap:calc(var(--U)*2) calc(var(--U)*4);
+    grid-template-columns:minmax(0,1fr); overflow-x:clip;   /* nắp bát bay ra ngoài không được kéo giãn trang */
     grid-template-areas:"head" "stage" "table" "foot"; padding:max(14px, env(safe-area-inset-top)) 16px 10px; max-width:640px; margin:0 auto; }
   header { grid-area:head; text-align:center; }
   .stage { grid-area:stage; min-width:0; display:flex; flex-direction:column; align-items:center; gap:14px; }
@@ -182,6 +183,26 @@
 
   /* Điện thoại: chừa chỗ cho nút nhạc và âm thanh ở góc phải */
   @media (max-width: 600px) { header { padding-top:36px; } }
+  /* Điện thoại dọc: thu gọn để tiêu đề, bát, nút và bàn con vật nằm gọn trong một màn hình
+     (vuốt trên bát là để gạt nắp nên khó cuộn trang; bảng thống kê ở dưới, cuộn xuống mới thấy) */
+  @media (max-width: 600px) and (orientation: portrait) {
+    .app { --bw: clamp(180px, min(74vw, calc(100dvh - 432px)), 330px);
+      gap:8px; padding:max(8px, env(safe-area-inset-top)) 12px 8px; }
+    header { padding-top:44px; }               /* tiêu đề nằm dưới hai nút nhạc/âm thanh */
+    h1 { font-size:clamp(24px, 7.4vw, 34px); }
+    .sub { font-size:11px; letter-spacing:3px; margin-top:2px; }
+    .stage { gap:8px; }
+    .bowl { width:var(--bw); }
+    .die { font-size:calc(var(--bw)*0.15); }
+    .lid span { font-size:calc(var(--bw)*0.085); }
+    .msg:empty { display:none; }
+    .actions .btn { padding-top:10px; padding-bottom:10px; }
+    .history { min-height:28px; }
+    .mat { padding:8px; }
+    .board { gap:6px; grid-template-columns:repeat(3, minmax(0,1fr)); }
+    .cell { aspect-ratio:1.25/1; min-width:0; }
+    .cell .ico { font-size:clamp(34px, 11vw, 62px); }
+  }
 
   /* iPad / màn hình ngang: 2 cột, vừa khít một màn hình */
   @media (orientation: landscape) and (min-width: 820px) {
