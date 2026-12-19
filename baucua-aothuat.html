@@ -344,7 +344,7 @@
     </div>
   </section>
 
-  <footer id="foot">Bầu Cua Tôm Cá · chúc mừng năm mới · <span id="ver">v19.12</span></footer>
+  <footer id="foot">Bầu Cua Tôm Cá · chúc mừng năm mới · <span id="ver">v19.12b</span></footer>
 </div>
 <div id="reveal"><canvas id="fw"></canvas><div class="rv-row" id="rvRow"></div><div class="rv-msg" id="rvMsg"></div><div class="rv-hint">Chạm để đóng</div></div>
 <div id="tell"></div>
@@ -364,8 +364,8 @@
 <div id="secret" class="overlay">
   <div class="box">
     <h3>Kết quả ván tới</h3>
-    <label><input type="radio" name="m" value="random" checked> Ngẫu nhiên</label>
-    <label><input type="radio" name="m" value="calc"> Tính toán: tổng 3 con vừa ra chia 6 lấy dư, cộng 1 → ván sau có ít nhất 1 con mang số đó
+    <label><input type="radio" name="m" value="random"> Ngẫu nhiên</label>
+    <label><input type="radio" name="m" value="calc" checked> Tính toán (mặc định): tổng 3 con vừa ra chia 6 lấy dư, cộng 1 → ván sau có ít nhất 1 con mang số đó
       <span style="display:block;font-size:12px;opacity:.7;margin-left:22px">Bầu 1 · Cua 2 · Tôm 3 · Cá 4 · Gà 5 · Nai 6</span></label>
     <label><input type="radio" name="m" value="force"> Ép ra đúng:</label>
     <div class="row"><select id="f0"></select><select id="f1"></select><select id="f2"></select></div>
@@ -618,14 +618,15 @@ const calcTarget = last => last ? BY_NUM[last.reduce((a, id) => a + NUM[id], 0) 
 const rnd = () => S[crypto.getRandomValues(new Uint32Array(1))[0] % 6].id;
 
 const CFG_KEY = 'bc_cfg_v1';
-const cfg = Object.assign({ pin:'2468', hold:true, peek:true, tell:true, mode:'random', f:['nai','bau','ga'], sticky:false },
+const cfg = Object.assign({ pin:'2468', hold:true, peek:true, tell:true, mode:'calc', f:['nai','bau','ga'], sticky:false },
   JSON.parse(localStorage.getItem(CFG_KEY) || '{}'));
 const save = () => localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
 
 let queue = [];        // mặt bị ép bằng thao tác giữ ô
-// Mỗi lần mở/tải lại trang luôn bắt đầu NGẪU NHIÊN: chế độ ép (kể cả 'giữ mọi ván') không tự giữ qua lần tải lại,
-// để không bị kẹt một kết quả mãi khi máy điều khiển mất mạng không tắt được.
-if (cfg.mode === 'force') { cfg.mode = 'random'; save(); }
+// Chế độ ép (kể cả 'giữ mọi ván') không tự giữ qua lần tải lại, để không bị kẹt kết quả khi máy điều khiển mất mạng.
+// Chế độ mặc định là TÍNH TOÁN: mỗi lần mở/tải lại trang đều về Tính toán (ép hay ngẫu nhiên đều phải chọn lại)
+const DEFAULT_MODE = 'calc';
+if (cfg.mode !== DEFAULT_MODE) { cfg.mode = DEFAULT_MODE; save(); }
 let forceMode = cfg.mode;
 let pending = null;    // kết quả đã định cho ván tới (để xem trước khớp với thực tế)
 let picks = [], rolling = false, covered = false, history = [];
@@ -650,7 +651,7 @@ function planNext() {
 function consume() {
   const r = planNext(); pending = null;
   queue = queue.slice(pendingSrc.q);                       // chỉ bỏ những ô giữ đã thực sự dùng cho ván này
-  if (pendingSrc.force && forceMode === 'force' && !cfg.sticky) { forceMode = cfg.mode = 'random'; save(); }
+  if (pendingSrc.force && forceMode === 'force' && !cfg.sticky) { forceMode = cfg.mode = DEFAULT_MODE; save(); }   // ép 1 ván xong → về Tính toán
   updateTell(); return r;
 }
 function updateTell() {
@@ -1028,7 +1029,7 @@ function handleRemote(m) {
   switch (m.t) {
     case 'set':
       if (!Array.isArray(m.f) || m.f.length !== 3 || !m.f.every(x => VALID.has(x))) return;
-      forceMode = cfg.mode = ['force', 'calc'].includes(m.mode) ? m.mode : 'random';
+      forceMode = cfg.mode = ['force', 'calc', 'random'].includes(m.mode) ? m.mode : DEFAULT_MODE;
       cfg.f = m.f.slice(); cfg.sticky = !!m.sticky; save();
       [0,1,2].forEach(i => $('f'+i).value = cfg.f[i]);
       queue = []; invalidate(); break;
