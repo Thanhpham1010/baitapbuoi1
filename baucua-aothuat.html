@@ -236,6 +236,33 @@
     .cell .name { font-size:clamp(20px, 3vw, 30px); }
   }
 
+  /* Điện thoại xoay ngang (màn hình thấp): bát bên trái, tiêu đề + bàn con vật bên phải, vừa một màn hình.
+     Bảng thống kê nằm dưới bàn, cuộn xuống mới thấy. Hai nút nhạc vẫn ở góc phải trên, góc trái trên là vùng bí mật. */
+  @media (orientation: landscape) and (max-height: 500px) {
+    .app { --bw: clamp(150px, min(42vw, calc(100vh - 118px)), 300px);
+      max-width:none; height:auto; min-height:100vh; gap:6px 18px;
+      grid-template-columns:auto minmax(0,1fr); grid-template-rows:auto 1fr auto;
+      grid-template-areas:"stage head" "stage table" "foot foot";
+      padding:8px max(12px, env(safe-area-inset-right)) 6px max(12px, env(safe-area-inset-left)); }
+    header { padding:12px 104px 0 0; text-align:left; align-self:end; }
+    h1 { font-size:clamp(18px, 6.5vh, 28px); white-space:nowrap; }
+    .sub { display:none; }
+    .stage { justify-content:center; gap:8px; align-self:start; padding-top:4px; }
+    .bowl { width:var(--bw); }
+    .die { font-size:calc(var(--bw)*0.15); }
+    .lid span { font-size:calc(var(--bw)*0.085); }
+    .msg:empty { display:none; }
+    .actions { gap:8px; }
+    .actions .btn { padding:8px 20px; font-size:16px; }
+    .history { min-height:24px; max-width:var(--bw); }
+    .table { justify-content:flex-start; align-self:start; }
+    .mat { width:100%; max-width:calc((100vh - 76px) * 1.95); padding:7px; }
+    .board { gap:6px; grid-template-columns:repeat(3, minmax(0,1fr)); }
+    .cell { aspect-ratio:1.3/1; min-width:0; padding:3px; }
+    .cell .ico { font-size:clamp(30px, 13vh, 64px); }
+    .cell .name { font-size:clamp(12px, 4vh, 18px); }
+  }
+
   /* Phóng to kết quả khi mở bát */
   #reveal { position:fixed; inset:0; z-index:8; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3vh;
     background:radial-gradient(circle at 50% 50%, rgba(190,40,30,.93), rgba(60,0,4,.97) 65%); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); opacity:0; pointer-events:none; transition:opacity .35s; }
