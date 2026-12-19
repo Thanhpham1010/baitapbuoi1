@@ -89,6 +89,13 @@
     </div>
 
     <div class="card">
+      <h2>🌹 Tặng hoa</h2>
+      <input id="flowerMsg" maxlength="60" placeholder="Lời chúc (để trống: 🌹 Món quà dành tặng bạn 🌹)" style="margin-bottom:8px;font-size:16px">
+      <div class="row"><button class="btn" id="flowerBtn" style="background:#c9184a">🌹 Lần mở bát tới ra HOA</button></div>
+      <p class="small" id="flowerNote">Cả 3 mặt xúc xắc sẽ là hoa, hiện lời chúc và cánh hoa rơi. Chỉ áp dụng 1 ván, không tính vào thống kê.</p>
+    </div>
+
+    <div class="card">
       <h2>Màn hình khán giả</h2>
       <label><input type="checkbox" id="uiStats"> Hiện bảng thống kê</label>
       <label><input type="checkbox" id="uiHist"> Hiện lịch sử các ván</label>
@@ -107,7 +114,7 @@ const S = [
   {id:'nai',img:'deer',n:'Nai'},{id:'bau',img:'gourd',n:'Bầu'},{id:'ga',img:'rooster',n:'Gà'},
   {id:'ca',img:'fish',n:'Cá'},{id:'cua',img:'crab',n:'Cua'},{id:'tom',img:'shrimp',n:'Tôm'},
 ];
-const ico = id => { const s = S.find(s => s.id === id); return s ? `<img class="ic" src="img/${s.img}.webp" alt="${s.n}" draggable="false">` : '❓'; };
+const ico = id => { const s = id === 'hoa' ? { img:'flower', n:'Hoa', svg:true } : S.find(s => s.id === id); return s ? `<img class="ic" src="img/${s.img}.${s.svg ? 'svg' : 'webp'}" alt="${s.n}" draggable="false">` : '❓'; };
 const $ = id => document.getElementById(id);
 const PEER_PREFIX = 'baucua-tx-';
 const SAVE_KEY = 'bc_remote_v1';
@@ -191,6 +198,8 @@ $('sticky').onchange = () => { if (state && state.mode === 'force') send({ t:'se
 $('roll').onclick = () => send({ t:'roll' });
 $('open').onclick = () => send({ t:'open' });
 $('clearPick').onclick = () => send({ t:'clearPick' });
+$('flowerBtn').onclick = () => send({ t:'flower', on: !(state && state.flower), msg: $('flowerMsg').value });
+$('flowerMsg').onchange = () => { if (state && state.flower) send({ t:'flower', on:true, msg: $('flowerMsg').value }); };
 $('uiStats').onchange = e => send({ t:'ui', stats: e.target.checked });
 $('uiHist').onchange = e => send({ t:'ui', hist: e.target.checked });
 $('connect').onclick = connect;
@@ -215,7 +224,11 @@ function render() {
     ? `Đang ép ${state.f.map(ico).join('')} · ${state.sticky ? 'mọi ván' : '1 ván'}`
     : state.mode === 'calc' ? calcText(state)
     : (state.queue.length ? `Ngẫu nhiên + giữ ô ${state.queue.map(ico).join('')}` : 'Ngẫu nhiên');
+  if (state.flower) $('vMode').innerHTML = '🌹 <span style="color:#ff8fa3;font-weight:700">Lần mở bát tới ra HOA</span> · sau đó: ' + $('vMode').innerHTML;
   $('sticky').checked = state.sticky;
+  $('flowerBtn').textContent = state.flower ? '✖ Huỷ ván hoa' : '🌹 Lần mở bát tới ra HOA';
+  $('flowerBtn').style.background = state.flower ? '#555' : '#c9184a';
+  if (document.activeElement !== $('flowerMsg') && typeof state.flowerMsg === 'string') $('flowerMsg').value = state.flowerMsg;
   if (typeof state.stats === 'boolean') $('uiStats').checked = state.stats;
   if (typeof state.hist === 'boolean') $('uiHist').checked = state.hist;
   $('roll').disabled = state.rolling;

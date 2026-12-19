@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <defs>
+    <radialGradient id="bg" cx="45%" cy="38%" r="70%"><stop offset="0" stop-color="#fffaf0"/><stop offset=".7" stop-color="#f6e6c4"/><stop offset="1" stop-color="#e9cf9c"/></radialGradient>
+    <radialGradient id="pe" cx="40%" cy="35%" r="75%"><stop offset="0" stop-color="#ff5a5f"/><stop offset=".6" stop-color="#d41f2c"/><stop offset="1" stop-color="#8e0d14"/></radialGradient>
+    <radialGradient id="pi" cx="45%" cy="40%" r="70%"><stop offset="0" stop-color="#ff7b7f"/><stop offset="1" stop-color="#b3141f"/></radialGradient>
+    <linearGradient id="lf" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5aa14a"/><stop offset="1" stop-color="#2e6b2a"/></linearGradient>
+  </defs>
+  <circle cx="100" cy="100" r="98" fill="url(#bg)"/>
+  <g fill="none" stroke="#c9a46a" stroke-width="1.4" opacity=".55">
+    <path d="M18 120c20-6 30 6 46 2M140 160c14-10 28-8 40-14M24 62c14 4 22-4 34 0M150 40c10 6 22 4 30 10"/>
+  </g>
+  <!-- cành và lá -->
+  <path d="M100 128 C98 150 92 168 84 186" stroke="#2e6b2a" stroke-width="6" fill="none" stroke-linecap="round"/>
+  <path d="M95 152 C70 140 52 150 44 166 C66 170 84 166 95 152Z" fill="url(#lf)" stroke="#1f4d1d" stroke-width="2"/>
+  <path d="M95 152 C76 154 60 160 48 165" stroke="#1f4d1d" stroke-width="1.5" fill="none"/>
+  <path d="M98 140 C120 126 142 132 152 146 C130 154 110 152 98 140Z" fill="url(#lf)" stroke="#1f4d1d" stroke-width="2"/>
+  <path d="M98 140 C116 140 134 142 148 146" stroke="#1f4d1d" stroke-width="1.5" fill="none"/>
+  <!-- cánh hoa ngoài -->
+  <g stroke="#6d0910" stroke-width="2.2" fill="url(#pe)">
+    <path d="M100 132 C66 134 46 108 52 80 C62 92 76 96 88 96 Z"/>
+    <path d="M100 132 C134 134 154 108 148 80 C138 92 124 96 112 96 Z"/>
+    <path d="M58 84 C52 54 74 32 100 34 C126 32 148 54 142 84 C130 70 116 66 100 68 C84 66 70 70 58 84 Z"/>
+    <path d="M70 108 C64 86 78 66 100 66 C122 66 136 86 130 108 C122 122 112 128 100 128 C88 128 78 122 70 108 Z"/>
+  </g>
+  <!-- cánh trong xoắn -->
+  <g stroke="#6d0910" stroke-width="2" fill="url(#pi)">
+    <path d="M80 96 C78 80 90 70 102 72 C116 74 122 86 118 98 C112 110 98 114 90 108 C84 104 82 100 80 96 Z"/>
+  </g>
+  <path d="M92 96 C92 86 100 82 106 84 C112 86 112 94 108 98 C104 102 98 100 98 95" fill="none" stroke="#6d0910" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M66 100 C70 112 80 120 92 122M134 100 C130 112 120 120 108 122" fill="none" stroke="#ffb3b0" stroke-width="2" opacity=".6" stroke-linecap="round"/>
+</svg>

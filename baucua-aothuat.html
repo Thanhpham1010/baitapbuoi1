@@ -281,6 +281,7 @@
   @keyframes rvIn { to { transform:scale(1) rotate(0); } }
   .rv-die .ic { font-size:clamp(64px, min(13vw, 18vh), 160px); line-height:1.05; }
   .rv-die .nm { font-family:Georgia,serif; font-weight:800; color:#7a0b11; font-size:clamp(18px, min(3.2vw, 4vh), 36px); }
+  .rv-die.flower { box-shadow:0 0 0 5px #ff8fa3, 0 0 0 9px #c9184a, 0 18px 40px rgba(0,0,0,.5), 0 0 80px rgba(255,140,170,.85); }
   .rv-die.hit { box-shadow:0 0 0 5px #66bb6a, 0 0 0 9px #2e7d32, 0 18px 40px rgba(0,0,0,.5), 0 0 70px rgba(140,255,140,.7); }
   .rv-msg { position:relative; font-family:Georgia,serif; font-weight:800; color:var(--gold-2); text-align:center;
     font-size:clamp(24px, min(5vw, 6.5vh), 60px); text-shadow:0 3px 0 #5e070c, 0 0 20px rgba(255,200,80,.6);
@@ -344,7 +345,7 @@
     </div>
   </section>
 
-  <footer id="foot">Bầu Cua Tôm Cá · chúc mừng năm mới · <span id="ver">v19.12b</span></footer>
+  <footer id="foot">Bầu Cua Tôm Cá · chúc mừng năm mới · <span id="ver">v20.12</span></footer>
 </div>
 <div id="reveal"><canvas id="fw"></canvas><div class="rv-row" id="rvRow"></div><div class="rv-msg" id="rvMsg"></div><div class="rv-hint">Chạm để đóng</div></div>
 <div id="tell"></div>
@@ -370,6 +371,10 @@
     <label><input type="radio" name="m" value="force"> Ép ra đúng:</label>
     <div class="row"><select id="f0"></select><select id="f1"></select><select id="f2"></select></div>
     <label><input type="checkbox" id="sticky"> Giữ nguyên cho mọi ván (bỏ chọn: chỉ áp dụng 1 ván)</label>
+    <hr>
+    <h3>🌹 Tặng hoa</h3>
+    <label><input type="checkbox" id="optFlower"> Lần mở bát tới: cả 3 mặt xúc xắc ra HOA (chỉ 1 ván)</label>
+    <input id="flowerMsg" maxlength="60" placeholder="Lời chúc hiện khi ra hoa" style="width:100%;box-sizing:border-box;margin:4px 0 8px;padding:8px;border-radius:8px;border:1px solid #555;background:#111;color:#fff;font-size:15px">
     <hr>
     <h3>Phím tắt trên màn hình chính</h3>
     <label><input type="checkbox" id="optHold"> Giữ 1 giây trên ô con vật → ép con đó vào ván tới</label>
@@ -496,6 +501,7 @@ const SFX = (() => {
       src.connect(lp).connect(g).connect(ctx.destination); src.start(t, 0, 0.5);
       for (let k = 0; k < 14; k++) click(t + 0.15 + Math.random() * 0.7, 0.08 + Math.random() * 0.12);
     },
+    flower() { if (!on) return; init(); const t = ctx.currentTime + 0.3; [784, 988, 1175, 1568, 1319, 1568, 2093].forEach((f, i) => tone(t + i * 0.13, f, 0.6, 0.12)); },
     lose() { if (!on) return; init(); const t = ctx.currentTime + 0.25; tone(t, 330, 0.25, 0.15); tone(t + 0.2, 247, 0.45, 0.15); },
   };
 })();
@@ -604,11 +610,13 @@ const S = [
   {id:'ca',name:'Cá',ico:'🐟'},{id:'cua',name:'Cua',ico:'🦀'},{id:'tom',name:'Tôm',ico:'🦐'},
 ];
 const $ = id => document.getElementById(id);
-const sym = id => S.find(s => s.id === id);
+const FLOWER_MSG = '🌹 Món quà dành tặng bạn 🌹';      // lời chúc mặc định của ván tặng hoa
+const HOA = { id:'hoa', name:'Hoa' };                     // mặt hoa: chỉ xuất hiện ở ván tặng hoa
+const sym = id => id === 'hoa' ? HOA : S.find(s => s.id === id);
 // Quả bầu hồ lô vẽ riêng (thay cho emoji bí ngô)
 // Linh vật tranh dân gian (dùng với sự cho phép của tác giả, xem img/NGUON-ANH.txt)
 const IMG = { nai:'deer', bau:'gourd', ga:'rooster', ca:'fish', cua:'crab', tom:'shrimp' };
-const art = id => `<span class="art"><img src="img/${IMG[id]}.webp" alt="${sym(id).name}" draggable="false"></span>`;
+const art = id => `<span class="art"><img src="img/${id === 'hoa' ? 'flower.svg' : IMG[id] + '.webp'}" alt="${sym(id).name}" draggable="false"></span>`;
 Object.values(IMG).forEach(n => { const i = new Image(); i.src = `img/${n}.webp`; });   // tải trước ảnh
 // Chế độ tính toán: số của từng con
 const NUM = { bau:1, cua:2, tom:3, ca:4, ga:5, nai:6 };
@@ -637,10 +645,12 @@ let picks = [], rolling = false, covered = false, history = [];
 //  - Đã hé nắp (nhìn thấy xúc xắc) hoặc đã mở → kết quả ván này CHỐT, không gì đổi được nữa;
 //    lệnh ép lúc đó được giữ lại và áp dụng cho lần lắc sau.
 let locked = false, pendingSrc = { force:false, q:0 };
+let flowerNext = false;                                   // ván tới ra hoa (tặng hoa cho khách), chỉ 1 ván
 function planNext() {
   if (pending) return pending;
   let r;
   pendingSrc = { force: forceMode === 'force', q: forceMode === 'force' ? 0 : Math.min(queue.length, forceMode === 'calc' && history[0] ? 2 : 3) };
+  if (flowerNext) { pendingSrc = { force:false, q:0, flower:true }; return pending = ['hoa', 'hoa', 'hoa']; }
   if (forceMode === 'force') r = [0,1,2].map(i => $('f'+i).value);
   else if (forceMode === 'calc' && calcTarget(history[0])) r = [calcTarget(history[0]), ...queue, rnd(), rnd()].slice(0, 3);
   else r = [...queue, rnd(), rnd(), rnd()].slice(0, 3);
@@ -650,6 +660,7 @@ function planNext() {
 }
 function consume() {
   const r = planNext(); pending = null;
+  if (pendingSrc.flower) { flowerNext = false; syncFlowerUI(); }
   queue = queue.slice(pendingSrc.q);                       // chỉ bỏ những ô giữ đã thực sự dùng cho ván này
   if (pendingSrc.force && forceMode === 'force' && !cfg.sticky) { forceMode = cfg.mode = DEFAULT_MODE; save(); }   // ép 1 ván xong → về Tính toán
   updateTell(); return r;
@@ -659,7 +670,7 @@ function updateTell() {
   const linked = typeof remoteLinked === 'function' && remoteLinked();
   // Bật điều khiển từ xa mà chưa có máy điều khiển nối vào → chấm đỏ mờ (chỉ người biểu diễn để ý)
   const lost = cfg.remote && !linked;
-  $('tell').innerHTML = (lost ? '<b class="lost">•</b>' : '') + (cfg.tell ? (linked ? '˚' : '') + (forceMode === 'force' && cfg.sticky ? '∞' : '') + '·'.repeat(n) : '');
+  $('tell').innerHTML = (lost ? '<b class="lost">•</b>' : '') + (cfg.tell ? (linked ? '˚' : '') + (forceMode === 'force' && cfg.sticky ? '∞' : '') + (flowerNext ? '✿' : '') + '·'.repeat(n) : '');
 }
 function invalidate() { if (!(locked && covered)) pending = null; updateTell(); }
 
@@ -783,6 +794,7 @@ function openLid() {
   // Chốt kết quả đúng lúc mở bát: mọi cài đặt (máy điều khiển, bảng bí mật, giữ ô) trước lúc này đều có hiệu lực
   const r = consume(); locked = false;
   r.forEach((id, i) => { const d = $('d'+i); d.innerHTML = art(id); d.style.transform = `rotate(${(Math.random()*24-12).toFixed(1)}deg)`; });
+  if (r[0] === 'hoa') { showFlower(r); return; }          // ván tặng hoa: không tính vào lịch sử, thống kê hay chế độ tính toán
   history.unshift(r); history = history.slice(0, 15);
   if (picks.length) { (r.some(x => picks.includes(x)) ? SFX.win : SFX.lose)(); }
   document.querySelectorAll('.cell').forEach(c => { if (r.includes(c.dataset.id)) c.classList.add('win'); });
@@ -815,6 +827,10 @@ function renderStats() {
 }
 $('stReset').onclick = () => { if (confirm('Xoá toàn bộ thống kê?')) { stats = emptyStats(); localStorage.setItem(ST_KEY, JSON.stringify(stats)); renderStats(); } };
 $('optStats').onchange = e => { cfg.stats = e.target.checked; save(); renderStats(); };
+$('optFlower').onchange = e => setFlower(e.target.checked);
+$('flowerMsg').value = cfg.flowerMsg || '';
+$('flowerMsg').placeholder = 'Lời chúc (để trống: ' + FLOWER_MSG + ')';
+$('flowerMsg').onchange = e => setFlower(flowerNext, e.target.value);
 $('optHist').onchange = e => { cfg.hist = e.target.checked; save(); renderStats(); };
 renderStats();
 
@@ -870,6 +886,43 @@ function fireworks(n) {
     }
     g.globalAlpha = 1;
     if (now - t0 < 5200 && $('reveal').classList.contains('show')) fwRun = requestAnimationFrame(frame);
+    else g.clearRect(0, 0, W, H);
+  })(t0);
+}
+// ===== Ván tặng hoa =====
+function syncFlowerUI() { if ($('optFlower')) $('optFlower').checked = flowerNext; updateTell(); }
+function setFlower(on, msg) {
+  flowerNext = !!on;
+  if (typeof msg === 'string') { cfg.flowerMsg = msg.trim().slice(0, 60); save(); if ($('flowerMsg')) $('flowerMsg').value = cfg.flowerMsg; }
+  invalidate(); syncFlowerUI();
+}
+function showFlower(r) {
+  $('rvRow').innerHTML = r.map(() => `<div class="rv-die flower"><div class="ic">${art('hoa')}</div><div class="nm">Hoa</div></div>`).join('');
+  $('rvMsg').textContent = cfg.flowerMsg || FLOWER_MSG;
+  const el = $('reveal'); el.classList.remove('show'); void el.offsetWidth;
+  clearTimeout(revealShowT); revealShowT = setTimeout(() => el.classList.add('show'), 450);
+  clearTimeout(revealT); revealT = setTimeout(hideReveal, 9000);
+  SFX.flower(); setTimeout(petals, 500);
+}
+// Cánh hoa rơi trên canvas
+function petals() {
+  const cv = $('fw'), dpr = Math.min(2, window.devicePixelRatio || 1);
+  const W = cv.width = innerWidth * dpr, H = cv.height = innerHeight * dpr, g = cv.getContext('2d');
+  const COLORS = ['#ff4d6d', '#ff8fa3', '#ffccd5', '#e5383b', '#ffd6a5', '#fff0f3'];
+  const ps = Array.from({ length: 90 }, () => ({ x: Math.random() * W, y: -Math.random() * H, s: (6 + Math.random() * 9) * dpr,
+    vy: (0.8 + Math.random() * 1.6) * dpr, sw: Math.random() * 6.28, sp: 0.01 + Math.random() * 0.03, rot: Math.random() * 6.28, vr: (Math.random() - .5) * 0.08,
+    c: COLORS[Math.random() * COLORS.length | 0] }));
+  cancelAnimationFrame(fwRun);
+  const t0 = performance.now();
+  (function frame(now) {
+    g.clearRect(0, 0, W, H);
+    for (const p of ps) {
+      p.y += p.vy; p.sw += p.sp; p.x += Math.sin(p.sw) * 1.2 * dpr; p.rot += p.vr;
+      if (p.y > H + 20) { p.y = -20; p.x = Math.random() * W; }
+      g.save(); g.translate(p.x, p.y); g.rotate(p.rot); g.fillStyle = p.c; g.globalAlpha = .9;
+      g.beginPath(); g.ellipse(0, 0, p.s, p.s * 0.55, 0, 0, 7); g.fill(); g.restore();
+    }
+    if (now - t0 < 9000 && $('reveal').classList.contains('show')) fwRun = requestAnimationFrame(frame);
     else g.clearRect(0, 0, W, H);
   })(t0);
 }
@@ -1036,6 +1089,7 @@ function handleRemote(m) {
     case 'roll': roll(); break;
     case 'open': openLid(); break;
     case 'clearPick': picks = []; clearMarks(); break;
+    case 'flower': setFlower(m.on, m.msg); break;
     case 'ui':
       if (typeof m.stats === 'boolean') cfg.stats = m.stats;
       if (typeof m.hist === 'boolean') cfg.hist = m.hist;
@@ -1046,7 +1100,7 @@ function handleRemote(m) {
 function pushState(force) {
   if (!conns.size) return;
   const st = { t:'state', mode: forceMode, f: cfg.f, sticky: cfg.sticky, queue, picks, picked: picks[0] || null, rolling, covered,
-    calcNext: forceMode === 'calc' ? calcTarget(history[0]) : null, next: planNext(), locked: locked && covered, last: history[0] || null, stats: cfg.stats !== false, hist: cfg.hist !== false };
+    flower: flowerNext, flowerMsg: cfg.flowerMsg || '', calcNext: forceMode === 'calc' ? calcTarget(history[0]) : null, next: planNext(), locked: locked && covered, last: history[0] || null, stats: cfg.stats !== false, hist: cfg.hist !== false };
   const j = JSON.stringify(st);
   if (!force && j === lastSent) return;
   lastSent = j; conns.forEach(c => { try { c.send(st); } catch (e) {} });
