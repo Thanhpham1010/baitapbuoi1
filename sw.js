@@ -1,9 +1,9 @@
 // Cho phép chơi khi mất mạng: lưu sẵn các tệp của game trên máy.
 // Có mạng thì luôn lấy bản mới nhất (tối đa chờ 3 giây), mất mạng thì dùng bản đã lưu.
-const CACHE = 'baucua-v2';
+const CACHE = 'baucua-v3';
 const FILES = ['./', 'index.html', 'ghichu.html', 'baucua-aothuat.html', 'dieukhien.html', 'peerjs.min.js',
   'icons/icon-32.png', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
-  'img/deer.webp', 'img/gourd.webp', 'img/rooster.webp', 'img/fish.webp', 'img/crab.webp', 'img/shrimp.webp', 'img/flower.svg'];
+  'img/deer.webp', 'img/gourd.webp', 'img/rooster.webp', 'img/fish.webp', 'img/crab.webp', 'img/shrimp.webp', 'img/flower.svg', 'img/dao.svg'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => Promise.all(FILES.map(f => c.add(f).catch(() => {})))).then(() => self.skipWaiting()));
