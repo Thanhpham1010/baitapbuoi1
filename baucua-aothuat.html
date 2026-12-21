@@ -322,6 +322,13 @@
   .pad { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
   .pad button { font-size:24px; padding:14px 0; border-radius:12px; border:none; background:#3a3a3a; color:#fff; }
   #secret .small { font-size:12px; opacity:.7; line-height:1.5; }
+  #secret .rgrid { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin:6px 0 4px; }
+  #secret .rgrid label { margin:0; display:flex; align-items:center; gap:4px; background:#2e2e2e; border-radius:8px; padding:4px 6px; font-size:14px; }
+  #secret .rgrid img { width:26px; height:26px; object-fit:contain; }
+  #secret .rgrid select { flex:0 0 auto; font-size:16px; padding:2px 4px; margin-left:auto; }
+  #secret .rl { display:flex; align-items:center; gap:8px; }
+  #secret .rl select { font-size:16px; }
+  #secret .rbtn { background:#3a3a3a; color:#fff; border:none; border-radius:8px; padding:8px 12px; font-size:14px; }
   #mus { position:fixed; top:8px; right:56px; z-index:6; width:40px; height:40px; border-radius:50%; border:none;
     background:rgba(70,0,6,.82); box-shadow:0 0 0 1px rgba(245,197,66,.45); color:#fff; font-size:20px; cursor:pointer; }
   #snd { position:fixed; top:8px; right:8px; z-index:6; width:40px; height:40px; border-radius:50%; border:none;
@@ -361,7 +368,7 @@
     </div>
   </section>
 
-  <footer id="foot">Bầu Cua Tôm Cá · chúc mừng năm mới · <span id="ver">v21.12</span></footer>
+  <footer id="foot">Bầu Cua Tôm Cá · chúc mừng năm mới · <span id="ver">v22.12</span></footer>
 </div>
 <div id="reveal"><canvas id="fw"></canvas><div class="rv-row" id="rvRow"></div><div class="rv-msg" id="rvMsg"></div><div class="rv-hint">Chạm để đóng</div></div>
 <div id="tell"></div>
@@ -382,11 +389,20 @@
   <div class="box">
     <h3>Kết quả ván tới</h3>
     <label><input type="radio" name="m" value="random"> Ngẫu nhiên</label>
-    <label><input type="radio" name="m" value="calc" checked> Tính toán (mặc định): tổng 3 con vừa ra chia 6 lấy dư, cộng 1 → ván sau có ít nhất 1 con mang số đó
-      <span style="display:block;font-size:12px;opacity:.7;margin-left:22px">Bầu 1 · Cua 2 · Tôm 3 · Cá 4 · Gà 5 · Nai 6</span></label>
+    <label><input type="radio" name="m" value="calc" checked> Tính toán (mặc định): <span id="calcDesc"></span>
+      <span id="calcNums" style="display:block;font-size:12px;opacity:.7;margin-left:22px"></span></label>
     <label><input type="radio" name="m" value="force"> Ép ra đúng:</label>
     <div class="row"><select id="f0"></select><select id="f1"></select><select id="f2"></select></div>
     <label><input type="checkbox" id="sticky"> Giữ nguyên cho mọi ván (bỏ chọn: chỉ áp dụng 1 ván)</label>
+    <hr>
+    <h3>🧮 Quy luật tính toán</h3>
+    <div class="small">Số của từng con (mỗi số 1–6 chỉ 1 con; chọn trùng thì 2 con tự đổi số cho nhau):</div>
+    <div id="ruleNum" class="rgrid"></div>
+    <label class="rl">Phép tính <select id="ruleOp"></select></label>
+    <label class="rl">Chia 6 lấy dư, rồi cộng <select id="ruleAdd"></select></label>
+    <label class="rl">Ván sau có ít nhất <select id="ruleCnt"></select> con</label>
+    <div class="row" style="align-items:center"><button id="ruleReset" type="button" class="rbtn">Về mặc định</button>
+      <span id="ruleNow" class="small" style="flex:1"></span></div>
     <hr>
     <h3>🌹 Tặng hoa</h3>
     <label><input type="checkbox" id="optFlower"> Lần mở bát tới: cả 3 mặt xúc xắc ra HOA (chỉ 1 ván)</label>
@@ -694,17 +710,50 @@ const sym = id => id === 'hoa' ? HOA : S.find(s => s.id === id);
 const IMG = { nai:'deer', bau:'gourd', ga:'rooster', ca:'fish', cua:'crab', tom:'shrimp' };
 const art = id => `<span class="art"><img src="img/${id === 'hoa' ? 'flower.svg' : IMG[id] + '.webp'}" alt="${sym(id).name}" draggable="false"></span>`;
 Object.values(IMG).forEach(n => { const i = new Image(); i.src = `img/${n}.webp`; });   // tải trước ảnh
-// Chế độ tính toán: số của từng con
-const NUM = { bau:1, cua:2, tom:3, ca:4, ga:5, nai:6 };
-const BY_NUM = Object.fromEntries(Object.entries(NUM).map(([k, v]) => [v, k]));
-// Con ván sau phải có: (tổng số 3 con vừa ra) chia 6 dư bao nhiêu, cộng 1
-const calcTarget = last => last ? BY_NUM[last.reduce((a, id) => a + NUM[id], 0) % 6 + 1] : null;
 const rnd = () => S[crypto.getRandomValues(new Uint32Array(1))[0] % 6].id;
 
 const CFG_KEY = 'bc_cfg_v1';
 const cfg = Object.assign({ pin:'2468', hold:true, peek:true, tell:true, mode:'calc', f:['nai','bau','ga'], sticky:false },
   JSON.parse(localStorage.getItem(CFG_KEY) || '{}'));
 const save = () => localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
+
+// ===== Chế độ tính toán: quy luật đổi được (bảng bí mật hoặc máy điều khiển), lưu lại trong máy =====
+// Mặc định: Bầu 1 · Cua 2 · Tôm 3 · Cá 4 · Gà 5 · Nai 6; tổng 3 con vừa ra chia 6 lấy dư, cộng 1 → ván sau có ít nhất 1 con mang số đó
+const RULE_DEF = { num:{ bau:1, cua:2, tom:3, ca:4, ga:5, nai:6 }, op:'sum', add:1, cnt:1 };
+const OPS = { sum:'Tổng 3 con vừa ra', prod:'Nhân 3 con vừa ra', max:'Số lớn nhất ván vừa ra', min:'Số nhỏ nhất ván vừa ra',
+  diff:'Lớn nhất trừ nhỏ nhất', two:'Tổng 2 ván gần nhất (6 con)' };
+const RIDS = Object.keys(RULE_DEF.num);
+function validRule(r) {
+  return !!r && typeof r === 'object' && r.num && RIDS.every(id => Number.isInteger(r.num[id]) && r.num[id] >= 1 && r.num[id] <= 6)
+    && new Set(RIDS.map(id => r.num[id])).size === 6 && OPS[r.op] && Number.isInteger(r.add) && r.add >= 1 && r.add <= 6
+    && [1, 2, 3].includes(r.cnt);
+}
+const cleanRule = r => ({ num: Object.fromEntries(RIDS.map(id => [id, r.num[id]])), op: r.op, add: r.add, cnt: r.cnt });
+if (!validRule(cfg.rule)) { cfg.rule = cleanRule(RULE_DEF); save(); }
+const ruleDesc = R => `${OPS[R.op]}, chia 6 lấy dư, cộng ${R.add} → ván sau có ít nhất ${R.cnt} con mang số đó`;
+// Tính con ván sau từ ván vừa ra (last) và ván trước nữa (prev). Trả về null nếu chưa đủ ván.
+function calcInfo(last = history[0], prev = history[1]) {
+  const R = cfg.rule;
+  if (!last || (R.op === 'two' && !prev)) return null;
+  const n = last.map(id => R.num[id]), all = R.op === 'two' ? [...n, ...prev.map(id => R.num[id])] : n;
+  const mx = Math.max(...n), mn = Math.min(...n);
+  const [v, expr] = {
+    sum:  () => [all.reduce((a, b) => a + b, 0), all.join('+')],
+    two:  () => [all.reduce((a, b) => a + b, 0), n.join('+') + ' + ' + all.slice(3).join('+')],
+    prod: () => [all.reduce((a, b) => a * b, 1), all.join('×')],
+    max:  () => [mx, `lớn nhất của ${n.join(',')}`],
+    min:  () => [mn, `nhỏ nhất của ${n.join(',')}`],
+    diff: () => [mx - mn, `${mx}−${mn}`],
+  }[R.op]();
+  const r = v % 6, k = (r + R.add - 1) % 6 + 1;
+  return { target: RIDS.find(id => R.num[id] === k), cnt: R.cnt,
+    text: `${expr} = ${v} → chia 6 dư ${r} → ${r}+${R.add}${r + R.add > 6 ? '−6' : ''} = ${k}` };
+}
+const calcTarget = () => { const c = calcInfo(); return c && c.target; };
+function setRule(r) {
+  if (!validRule(r)) return false;
+  cfg.rule = cleanRule(r); save(); invalidate(); syncRuleUI(); return true;
+}
 
 let queue = [];        // mặt bị ép bằng thao tác giữ ô
 // Chế độ ép (kể cả 'giữ mọi ván') không tự giữ qua lần tải lại, để không bị kẹt kết quả khi máy điều khiển mất mạng.
@@ -725,10 +774,11 @@ let flowerNext = false;                                   // ván tới ra hoa (
 function planNext() {
   if (pending) return pending;
   let r;
-  pendingSrc = { force: forceMode === 'force', q: forceMode === 'force' ? 0 : Math.min(queue.length, forceMode === 'calc' && history[0] ? 2 : 3) };
+  const ct = forceMode === 'calc' ? calcTarget() : null;
+  pendingSrc = { force: forceMode === 'force', q: forceMode === 'force' ? 0 : Math.min(queue.length, ct ? 3 - cfg.rule.cnt : 3) };
   if (flowerNext) { pendingSrc = { force:false, q:0, flower:true }; return pending = ['hoa', 'hoa', 'hoa']; }
   if (forceMode === 'force') r = [0,1,2].map(i => $('f'+i).value);
-  else if (forceMode === 'calc' && calcTarget(history[0])) r = [calcTarget(history[0]), ...queue, rnd(), rnd()].slice(0, 3);
+  else if (ct) r = [...Array(cfg.rule.cnt).fill(ct), ...queue, rnd(), rnd(), rnd()].slice(0, 3);
   else r = [...queue, rnd(), rnd(), rnd()].slice(0, 3);
   // xáo vị trí để trông tự nhiên
   for (let i = 2; i > 0; i--) { const j = Math.random()*(i+1)|0; [r[i], r[j]] = [r[j], r[i]]; }
@@ -811,6 +861,7 @@ function openPin() { entered = ''; $('pinDots').textContent = ''; $('pinDots').c
 function openSecret() {
   document.querySelector(`input[name=m][value=${forceMode}]`).checked = true;
   [0,1,2].forEach(i => $('f'+i).value = cfg.f[i]);
+  syncRuleUI();
   $('sticky').checked = cfg.sticky; $('optHold').checked = cfg.hold; $('optPeek').checked = cfg.peek; $('optTell').checked = cfg.tell;
   $('newPin').value = ''; $('pinNote').textContent = '';
   $('secret').style.display = 'flex'; bump();
@@ -832,6 +883,34 @@ $('sticky').onchange = e => { cfg.sticky = e.target.checked; save(); };
 $('optHold').onchange = e => { cfg.hold = e.target.checked; save(); };
 $('optPeek').onchange = e => { cfg.peek = e.target.checked; save(); };
 $('optTell').onchange = e => { cfg.tell = e.target.checked; save(); updateTell(); };
+// Quy luật tính toán
+S.forEach(s => {
+  const l = document.createElement('label');
+  l.innerHTML = `<img src="img/${IMG[s.id]}.webp" alt="">${s.name}<select data-id="${s.id}">${[1,2,3,4,5,6].map(n => `<option>${n}</option>`).join('')}</select>`;
+  $('ruleNum').appendChild(l);
+});
+Object.entries(OPS).forEach(([k, t]) => $('ruleOp').add(new Option(t, k)));
+[1,2,3,4,5,6].forEach(n => $('ruleAdd').add(new Option(n, n)));
+[1,2,3].forEach(n => $('ruleCnt').add(new Option(n, n)));
+$('ruleNum').onchange = e => {
+  const id = e.target.dataset.id, k = +e.target.value, R = JSON.parse(JSON.stringify(cfg.rule));
+  const other = RIDS.find(x => R.num[x] === k); if (other) R.num[other] = R.num[id];   // đổi số cho nhau
+  R.num[id] = k; setRule(R);
+};
+$('ruleOp').onchange = e => setRule({ ...cfg.rule, op: e.target.value });
+$('ruleAdd').onchange = e => setRule({ ...cfg.rule, add: +e.target.value });
+$('ruleCnt').onchange = e => setRule({ ...cfg.rule, cnt: +e.target.value });
+$('ruleReset').onclick = () => setRule(RULE_DEF);
+function syncRuleUI() {
+  const R = cfg.rule;
+  $('ruleNum').querySelectorAll('select').forEach(x => x.value = R.num[x.dataset.id]);
+  $('ruleOp').value = R.op; $('ruleAdd').value = R.add; $('ruleCnt').value = R.cnt;
+  $('calcDesc').textContent = ruleDesc(R);
+  $('calcNums').textContent = RIDS.slice().sort((a, b) => R.num[a] - R.num[b]).map(id => `${sym(id).name} ${R.num[id]}`).join(' · ');
+  const c = calcInfo(); $('ruleNow').textContent = c ? `Ván tới: ${c.text} → ${sym(c.target).name}` : 'Chờ đủ ván để tính';
+  if (typeof conns !== 'undefined' && conns) pushState(true);
+}
+syncRuleUI();
 $('savePin').onclick = () => {
   const v = $('newPin').value.trim();
   if (!/^\d{4,6}$/.test(v)) { $('pinNote').textContent = 'Mã PIN phải gồm 4–6 chữ số.'; return; }
@@ -1166,6 +1245,7 @@ function handleRemote(m) {
     case 'open': openLid(); break;
     case 'clearPick': picks = []; clearMarks(); break;
     case 'flower': setFlower(m.on, m.msg); break;
+    case 'rule': if (m.rule) setRule(m.rule.reset ? RULE_DEF : m.rule); break;
     case 'ui':
       if (typeof m.stats === 'boolean') cfg.stats = m.stats;
       if (typeof m.hist === 'boolean') cfg.hist = m.hist;
@@ -1176,7 +1256,7 @@ function handleRemote(m) {
 function pushState(force) {
   if (!conns.size) return;
   const st = { t:'state', mode: forceMode, f: cfg.f, sticky: cfg.sticky, queue, picks, picked: picks[0] || null, rolling, covered,
-    flower: flowerNext, flowerMsg: cfg.flowerMsg || '', calcNext: forceMode === 'calc' ? calcTarget(history[0]) : null, next: planNext(), locked: locked && covered, last: history[0] || null, stats: cfg.stats !== false, hist: cfg.hist !== false };
+    flower: flowerNext, flowerMsg: cfg.flowerMsg || '', calcNext: forceMode === 'calc' ? calcTarget() : null, calcText: (calcInfo() || {}).text || '', ruleNext: calcTarget(), rule: cfg.rule, next: planNext(), locked: locked && covered, last: history[0] || null, stats: cfg.stats !== false, hist: cfg.hist !== false };
   const j = JSON.stringify(st);
   if (!force && j === lastSent) return;
   lastSent = j; conns.forEach(c => { try { c.send(st); } catch (e) {} });

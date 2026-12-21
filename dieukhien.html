@@ -42,6 +42,14 @@
   label { display:block; margin:12px 0 4px; font-size:15px; }
   label input { width:auto; margin-right:8px; transform:scale(1.3); }
   .small { font-size:12px; color:#777; line-height:1.5; }
+  .rgrid { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin:8px 0; }
+  .rgrid div { display:flex; align-items:center; gap:4px; background:#2a2a2a; border-radius:10px; padding:5px 6px; font-size:14px; font-weight:700; }
+  .rgrid .ic { width:28px; height:28px; }
+  select { font-size:17px; padding:6px; border-radius:8px; background:#000; color:#fff; border:1px solid #444; }
+  .rgrid select { margin-left:auto; padding:3px 4px; }
+  .rrow { display:flex; align-items:center; gap:8px; margin:8px 0; font-size:15px; }
+  .rrow select { flex:1; min-width:0; }
+  #ruleNow { color:#f5c542; font-size:14px; line-height:1.5; margin:6px 0 8px; }
   #ctl { display:none; }
 </style>
 </head>
@@ -77,6 +85,18 @@
       <div class="row" style="margin-bottom:8px"><button class="btn" id="calc">🧮 Tính toán</button></div>
       <div class="row"><button class="btn warn" id="usePick">Ép ra các con khán giả đã chọn</button></div>
       <label><input type="checkbox" id="sticky"> Giữ cho mọi ván (bỏ chọn: chỉ 1 ván)</label>
+    </div>
+
+    <div class="card">
+      <h2>🧮 Quy luật tính toán</h2>
+      <p class="small">Số của từng con (chọn trùng số thì 2 con tự đổi số cho nhau):</p>
+      <div class="rgrid" id="ruleNum"></div>
+      <div class="rrow">Phép tính <select id="ruleOp"></select></div>
+      <div class="rrow">Chia 6 lấy dư, rồi cộng <select id="ruleAdd"></select></div>
+      <div class="rrow">Ván sau có ít nhất <select id="ruleCnt"></select> con</div>
+      <div id="ruleNow"></div>
+      <div class="row"><button class="btn" id="ruleReset">Về quy luật mặc định</button></div>
+      <p class="small">Đổi quy luật khi bát đang úp thì áp dụng ngay ván này; nếu khán giả đã hé nắp thì áp dụng từ ván sau.</p>
     </div>
 
     <div class="card">
@@ -205,12 +225,38 @@ $('uiHist').onchange = e => send({ t:'ui', hist: e.target.checked });
 $('connect').onclick = connect;
 $('logout').onclick = () => { want = false; cleanup(); showCtl(false); setStatus('Đã ngắt kết nối'); };
 
-// Chế độ tính toán: Bầu 1 · Cua 2 · Tôm 3 · Cá 4 · Gà 5 · Nai 6
-const NUM = { bau:1, cua:2, tom:3, ca:4, ga:5, nai:6 };
+// Chế độ tính toán: quy luật do máy biểu diễn giữ, máy này chỉ hiển thị và gửi lệnh đổi
+const OPS = { sum:'Tổng 3 con vừa ra', prod:'Nhân 3 con vừa ra', max:'Số lớn nhất ván vừa ra', min:'Số nhỏ nhất ván vừa ra',
+  diff:'Lớn nhất trừ nhỏ nhất', two:'Tổng 2 ván gần nhất (6 con)' };
 function calcText(st) {
-  if (!st.last || !st.calcNext) return 'Tính toán (chờ ván đầu tiên)';
-  const sum = st.last.reduce((a, id) => a + NUM[id], 0);
-  return `Tính toán: ${st.last.map(id => NUM[id]).join('+')} = ${sum} → dư ${sum % 6} +1 = ${sum % 6 + 1} → có ${ico(st.calcNext)}`;
+  if (!st.calcNext) return 'Tính toán (chờ đủ ván để tính)';
+  const n = st.rule ? st.rule.cnt : 1;
+  return `Tính toán: ${st.calcText || ''} → có ${ico(st.calcNext).repeat(n)}`;
+}
+S.forEach(s => {
+  const d = document.createElement('div');
+  d.innerHTML = `${ico(s.id)}${s.n}<select data-id="${s.id}">${[1,2,3,4,5,6].map(n => `<option>${n}</option>`).join('')}</select>`;
+  $('ruleNum').appendChild(d);
+});
+Object.entries(OPS).forEach(([k, t]) => $('ruleOp').add(new Option(t, k)));
+[1,2,3,4,5,6].forEach(n => $('ruleAdd').add(new Option(n, n)));
+[1,2,3].forEach(n => $('ruleCnt').add(new Option(n, n)));
+const sendRule = R => { if (state) { state.rule = R; renderRule(state); } send({ t:'rule', rule: R }); };
+$('ruleNum').onchange = e => {
+  if (!state || !state.rule) return;
+  const id = e.target.dataset.id, k = +e.target.value, R = JSON.parse(JSON.stringify(state.rule));
+  const other = Object.keys(R.num).find(x => R.num[x] === k); if (other) R.num[other] = R.num[id];
+  R.num[id] = k; sendRule(R);
+};
+$('ruleOp').onchange = e => state && state.rule && sendRule({ ...state.rule, op: e.target.value });
+$('ruleAdd').onchange = e => state && state.rule && sendRule({ ...state.rule, add: +e.target.value });
+$('ruleCnt').onchange = e => state && state.rule && sendRule({ ...state.rule, cnt: +e.target.value });
+$('ruleReset').onclick = () => send({ t:'rule', rule:{ reset:true } });
+function renderRule(st) {
+  const R = st.rule; if (!R) return;
+  $('ruleNum').querySelectorAll('select').forEach(x => x.value = R.num[x.dataset.id]);
+  $('ruleOp').value = R.op; $('ruleAdd').value = R.add; $('ruleCnt').value = R.cnt;
+  $("ruleNow").innerHTML = (st.ruleNext ? `Theo quy luật, ván tới: ${st.calcText} → ${ico(st.ruleNext).repeat(R.cnt)}` : "Chờ đủ ván để tính") + (st.mode !== "calc" ? "<br><span style=\"color:#aaa\">(đang không ở chế độ Tính toán, bấm 🧮 Tính toán để dùng)</span>" : "");
 }
 const picksOf = st => st ? (st.picks || (st.picked ? [st.picked] : [])) : [];
 function render() {
@@ -226,6 +272,7 @@ function render() {
     : (state.queue.length ? `Ngẫu nhiên + giữ ô ${state.queue.map(ico).join('')}` : 'Ngẫu nhiên');
   if (state.flower) $('vMode').innerHTML = '🌹 <span style="color:#ff8fa3;font-weight:700">Lần mở bát tới ra HOA</span> · sau đó: ' + $('vMode').innerHTML;
   $('sticky').checked = state.sticky;
+  renderRule(state);
   $('flowerBtn').textContent = state.flower ? '✖ Huỷ ván hoa' : '🌹 Lần mở bát tới ra HOA';
   $('flowerBtn').style.background = state.flower ? '#555' : '#c9184a';
   if (document.activeElement !== $('flowerMsg') && typeof state.flowerMsg === 'string') $('flowerMsg').value = state.flowerMsg;
