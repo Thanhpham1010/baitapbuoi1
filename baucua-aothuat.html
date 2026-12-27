@@ -288,19 +288,21 @@
   .rv-die { width:clamp(110px, min(22vw, 30vh), 260px); aspect-ratio:1; border-radius:20%;
     background:linear-gradient(145deg,#fff,#efe7d6); display:flex; flex-direction:column; align-items:center; justify-content:center;
     box-shadow:0 0 0 5px var(--gold), 0 0 0 9px var(--gold-dark), 0 18px 40px rgba(0,0,0,.5), 0 0 60px rgba(255,220,120,.6);
-    transform:scale(0) rotate(-25deg); }
-  #reveal.show .rv-die { animation:rvIn .6s cubic-bezier(.3,1.6,.5,1) forwards; }
+    transform:none; }
+  /* Trạng thái gốc luôn hiện đủ; hiệu ứng chỉ là phần thêm (Safari đôi khi bỏ qua hiệu ứng → không còn viên bị mất) */
+  #reveal.show .rv-die { animation:rvIn .6s cubic-bezier(.3,1.6,.5,1) both; }
+  #reveal.show.done .rv-die, #reveal.show.done .rv-msg { animation:none; }
   #reveal.show .rv-die:nth-child(2) { animation-delay:.18s; } #reveal.show .rv-die:nth-child(3) { animation-delay:.36s; }
-  @keyframes rvIn { to { transform:scale(1) rotate(0); } }
+  @keyframes rvIn { from { transform:scale(.01) rotate(-25deg); } to { transform:none; } }
   .rv-die .ic { font-size:clamp(64px, min(13vw, 18vh), 160px); line-height:1.05; }
   .rv-die .nm { font-family:Georgia,serif; font-weight:800; color:#7a0b11; font-size:clamp(18px, min(3.2vw, 4vh), 36px); }
   .rv-die.flower { box-shadow:0 0 0 5px #ff8fa3, 0 0 0 9px #c9184a, 0 18px 40px rgba(0,0,0,.5), 0 0 80px rgba(255,140,170,.85); }
   .rv-die.hit { box-shadow:0 0 0 5px #66bb6a, 0 0 0 9px #2e7d32, 0 18px 40px rgba(0,0,0,.5), 0 0 70px rgba(140,255,140,.7); }
   .rv-msg { position:relative; font-family:Georgia,serif; font-weight:800; color:var(--gold-2); text-align:center;
     font-size:clamp(24px, min(5vw, 6.5vh), 60px); text-shadow:0 3px 0 #5e070c, 0 0 20px rgba(255,200,80,.6);
-    opacity:0; transform:translateY(20px); }
-  #reveal.show .rv-msg { animation:rvMsg .5s .6s forwards; }
-  @keyframes rvMsg { to { opacity:1; transform:none; } }
+  }
+  #reveal.show .rv-msg { animation:rvMsg .5s .6s both; }
+  @keyframes rvMsg { from { opacity:0; transform:translateY(20px); } to { opacity:1; transform:none; } }
   .rv-hint { position:relative; font-size:13px; color:#fff; opacity:.55; }
 
   /* Dấu hiệu bí mật: chấm nhỏ gần như không thấy */
@@ -1295,7 +1297,7 @@
     </div>
   </section>
 
-  <footer id="foot">Bầu Cua Tôm Cá · chúc mừng năm mới · <span id="ver">v28.12</span></footer>
+  <footer id="foot">Bầu Cua Tôm Cá · chúc mừng năm mới · <span id="ver">v28.13</span></footer>
 </div>
 <div id="reveal"><canvas id="fw"></canvas><div class="rv-row" id="rvRow"></div><div class="rv-msg" id="rvMsg"></div><div class="rv-hint">Chạm để đóng</div></div>
 <div id="tell"></div>
@@ -2137,8 +2139,8 @@ let revealT = null, revealShowT = null;
 function showReveal(r, n) {
   $('rvRow').innerHTML = r.map(id => `<div class="rv-die${picks.includes(id) ? ' hit' : ''}"><div class="ic">${art(id)}</div><div class="nm">${sym(id).name}</div></div>`).join('');
   $('rvMsg').textContent = '';
-  const el = $('reveal'); el.classList.remove('show'); void el.offsetWidth;   // chạy lại hiệu ứng
-  clearTimeout(revealShowT); revealShowT = setTimeout(() => el.classList.add('show'), 450);                            // đợi nắp bát bay lên
+  const el = $('reveal'); el.classList.remove('show', 'done'); void el.offsetWidth;   // chạy lại hiệu ứng
+  clearTimeout(revealShowT); revealShowT = setTimeout(() => { el.classList.add('show'); revealShowT = setTimeout(() => el.classList.add('done'), 1300); }, 450);                            // đợi nắp bát bay lên
   clearTimeout(revealT); revealT = setTimeout(hideReveal, n ? 5200 : 4200);
   if (n) setTimeout(() => fireworks(n), 700);
 }
@@ -2197,8 +2199,8 @@ function setFlower(on, msg) {
 function showFlower(r) {
   $('rvRow').innerHTML = r.map(() => `<div class="rv-die flower"><div class="ic">${art('hoa')}</div><div class="nm">Hoa</div></div>`).join('');
   $('rvMsg').textContent = cfg.flowerMsg || FLOWER_MSG;
-  const el = $('reveal'); el.classList.remove('show'); void el.offsetWidth;
-  clearTimeout(revealShowT); revealShowT = setTimeout(() => el.classList.add('show'), 450);
+  const el = $('reveal'); el.classList.remove('show', 'done'); void el.offsetWidth;
+  clearTimeout(revealShowT); revealShowT = setTimeout(() => { el.classList.add('show'); revealShowT = setTimeout(() => el.classList.add('done'), 1300); }, 450);
   clearTimeout(revealT); revealT = setTimeout(hideReveal, 9000);
   SFX.flower(); setTimeout(petals, 500);
 }
@@ -2224,7 +2226,7 @@ function petals() {
     else g.clearRect(0, 0, W, H);
   })(t0);
 }
-function hideReveal() { clearTimeout(revealT); clearTimeout(revealShowT); $('reveal').classList.remove('show'); }
+function hideReveal() { clearTimeout(revealT); clearTimeout(revealShowT); $('reveal').classList.remove('show', 'done'); }
 $('reveal').onclick = hideReveal;
 
 // ===== Lắc máy để lắc bát (cảm biến chuyển động) =====
