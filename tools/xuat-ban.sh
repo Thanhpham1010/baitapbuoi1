@@ -12,5 +12,6 @@ sh "$SRC/tools/giao-dien.sh" "$SRC/baucua-aothuat.html" "$DST"   # 3 giao diện
 cp "$SRC/peerjs.min.js" "$SRC/sw.js" "$DST/"
 cp "$SRC"/icons/*.png "$DST/icons/"
 cp "$SRC"/img/*.webp "$SRC"/img/*.svg "$SRC/img/NGUON-ANH.txt" "$DST/img/"
+for d in dong vui hoa; do mkdir -p "$DST/img/$d"; cp "$SRC/img/$d/"*.webp "$DST/img/$d/"; done
 touch "$DST/.nojekyll"
 echo "Đã chép sang $DST"

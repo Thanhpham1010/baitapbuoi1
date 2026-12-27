@@ -1,3 +1,7 @@
 Ảnh linh vật (deer, gourd, rooster, fish, crab, shrimp .webp) được cắt và nắn thẳng
 từ tranh bàn bầu cua do chủ dự án cung cấp. Chủ dự án xác nhận đã xin phép tác giả
 để sử dụng trong game này. Không tự ý dùng lại cho mục đích khác.
+
+Bộ hình img/dong, img/vui, img/hoa (dùng cho các bản Hoàng Kim/Sòng VIP, Sân Khấu/Đêm Neon,
+Sắc Xuân/Tối Giản) được cắt tròn từ ảnh bàn bầu cua do chủ dự án cung cấp; đã bỏ chữ, logo,
+mã QR. Chủ dự án chịu trách nhiệm về quyền sử dụng các hình này.

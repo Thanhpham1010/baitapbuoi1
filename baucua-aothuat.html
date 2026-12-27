@@ -1295,7 +1295,7 @@
     </div>
   </section>
 
-  <footer id="foot">Bầu Cua Tôm Cá · chúc mừng năm mới · <span id="ver">v27.12</span></footer>
+  <footer id="foot">Bầu Cua Tôm Cá · chúc mừng năm mới · <span id="ver">v28.12</span></footer>
 </div>
 <div id="reveal"><canvas id="fw"></canvas><div class="rv-row" id="rvRow"></div><div class="rv-msg" id="rvMsg"></div><div class="rv-hint">Chạm để đóng</div></div>
 <div id="tell"></div>
@@ -1379,6 +1379,7 @@
 <script>
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
 // ===== Âm thanh (tự tổng hợp bằng Web Audio, không cần file âm thanh) =====
+const THEME = document.documentElement.dataset.theme || 'goc';
 const SFX = (() => {
   let ctx = null, noiseBuf = null;
   let on = localStorage.getItem('bc_sound') !== 'off';
@@ -1395,21 +1396,28 @@ const SFX = (() => {
     return ctx;
   }
   // Tiếng xúc xắc gõ vào bát sứ: tiếng ồn ngắn qua bộ lọc dải cao
-  function click(t, vol = 0.5) {
+  function click(t, vol = 0.5, o = {}) {
     const src = ctx.createBufferSource(); src.buffer = noiseBuf;
     const bp = ctx.createBiquadFilter(); bp.type = 'bandpass';
-    bp.frequency.value = 1800 + Math.random() * 2600; bp.Q.value = 6 + Math.random() * 6;
-    const g = ctx.createGain(); const dur = 0.03 + Math.random() * 0.04;
+    bp.frequency.value = (o.f ?? 1800) + Math.random() * (o.fr ?? 2600); bp.Q.value = (o.q ?? 6) + Math.random() * (o.qr ?? 6);
+    const g = ctx.createGain(); const dur = (o.d ?? 0.03) + Math.random() * (o.dr ?? 0.04);
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     src.connect(bp).connect(g).connect(ctx.destination);
     src.start(t, Math.random() * 0.4, dur + 0.01);
   }
   // Tiếng bát chạm đĩa: âm trầm ngắn
-  function thump(t, vol = 0.35) {
-    const o = ctx.createOscillator(); o.type = 'sine';
-    o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(55, t + 0.09);
-    const g = ctx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
-    o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.13);
+  function thump(t, vol = 0.35, f1 = 150, f2 = 55, d = 0.12, type = 'sine') {
+    const o = ctx.createOscillator(); o.type = type;
+    o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + d * 0.75);
+    const g = ctx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
+    o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + d + 0.01);
+  }
+  // Tiếng ồn qua bộ lọc có độ dài tuỳ ý (trống con, nỉ, chũm chọe…)
+  function hit(t, vol, type, f, q, dur, a = 0.002) {
+    const src = ctx.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+    const fl = ctx.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + dur);
+    src.connect(fl).connect(g).connect(ctx.destination); src.start(t, Math.random() * 0.4); src.stop(t + a + dur + 0.02);
   }
   function tone(t, f, dur, vol = 0.18, type = 'triangle') {
     const o = ctx.createOscillator(); o.type = type; o.frequency.value = f;
@@ -1425,6 +1433,32 @@ const SFX = (() => {
     g.gain.exponentialRampToValueAtTime(0.25, t + 0.12); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
     src.connect(lp).connect(g).connect(ctx.destination); src.start(t, 0, 0.42);
   }
+  const R = Math.random, many = (n, f) => { for (let i = 0; i < n; i++) f(i); };
+  // Tiếng lắc riêng cho từng giao diện: chất liệu bát + xúc xắc khác nhau
+  const SHAKES = {
+    goc: { step: 0.11,                                            // bát sứ, xúc xắc gỗ
+      beat(t, st) { thump(t, 0.25 + R() * 0.15); many(3 + (R() * 3 | 0), () => click(t + R() * st, 0.25 + R() * 0.35)); },
+      end(e) { thump(e, 0.45); [0.03, 0.08, 0.14, 0.21, 0.29].forEach((d, i) => click(e + d, 0.5 / (i + 1))); } },
+    neon: { step: 0.1,                                            // hộp kính + tiếng điện tử
+      beat(t, st, x) { thump(t, 0.45, 95, 38, 0.1); tone(t, 160 + x * 220, 0.05, 0.08, 'square'); many(4, () => click(t + R() * st, 0.35 + R() * 0.3, { f: 3800, fr: 3500, q: 12, qr: 8, d: 0.012, dr: 0.02 })); },
+      end(e) { thump(e, 0.5, 110, 35, 0.2); [440, 660, 880, 1320, 1760].forEach((f, i) => tone(e + 0.03 + i * 0.045, f, 0.09, 0.07, 'square')); many(4, i => click(e + 0.04 + i * 0.06, 0.3 / (i + 1), { f: 4200, fr: 2500, q: 14, qr: 6, d: 0.012, dr: 0.01 })); } },
+    hoangkim: { step: 0.12,                                       // bát đồng, đồng xu vàng
+      beat(t, st) { thump(t, 0.18, 240, 130, 0.08); many(2 + (R() * 2 | 0), () => { const u = t + R() * st; tone(u, 2600 + R() * 2600, 0.12 + R() * 0.1, 0.035 + R() * 0.04, 'sine'); click(u, 0.25, { f: 3200, fr: 2500, q: 22, qr: 18, d: 0.02, dr: 0.02 }); }); },
+      end(e) { thump(e, 0.32, 260, 140, 0.12); [0, 0.07, 0.13, 0.18, 0.22, 0.25, 0.27, 0.285, 0.295].forEach((d, i) => tone(e + d, 4700 + (i % 2) * 300, 0.14, 0.09 / (1 + i * 0.4), 'sine')); } },
+    sacxuan: { step: 0.13,                                        // bát gỗ nhẹ, đồ chơi xinh
+      beat(t, st) { thump(t, 0.16, 280, 170, 0.07); many(2 + (R() * 3 | 0), () => click(t + R() * st, 0.22 + R() * 0.2, { f: 800, fr: 900, q: 3, qr: 3, d: 0.03, dr: 0.03 })); },
+      end(e) { thump(e, 0.25, 300, 180, 0.1); [1047, 1319, 1568, 2093].forEach((f, i) => tone(e + 0.06 + i * 0.07, f, 0.25, 0.07, 'sine')); } },
+    vip: { step: 0.09,                                            // cốc lắc trên nỉ, xúc xắc nhựa cứng
+      beat(t, st) { hit(t, 0.32, 'lowpass', 380, 0.8, 0.06); many(2 + (R() * 2 | 0), () => click(t + R() * st, 0.3 + R() * 0.25, { f: 2200, fr: 1500, q: 8, qr: 4, d: 0.012, dr: 0.015 })); },
+      end(e) { hit(e, 0.45, 'lowpass', 320, 0.8, 0.1); [0.04, 0.09, 0.15, 0.22, 0.3, 0.39].forEach((d, i) => { click(e + d, 0.42 / (1 + i * 0.5), { f: 2000, fr: 1200, q: 8, qr: 4, d: 0.012, dr: 0.01 }); hit(e + d, 0.12 / (1 + i), 'lowpass', 400, 0.8, 0.04); });
+        many(6, i => click(e + 0.5 + i * 0.03 + R() * 0.02, 0.18, { f: 4200, fr: 1800, q: 14, qr: 6, d: 0.01, dr: 0.01 })); } },
+    toigian: { step: 0.14,                                        // hộp gỗ mộc, tiếng gõ khô
+      beat(t, st) { thump(t, 0.2, 720, 540, 0.05, 'triangle'); many(1 + (R() * 2 | 0), () => click(t + R() * st, 0.22, { f: 1200, fr: 800, q: 5, qr: 3, d: 0.02, dr: 0.02 })); },
+      end(e) { thump(e, 0.3, 700, 520, 0.07, 'triangle'); thump(e + 0.14, 0.18, 760, 560, 0.05, 'triangle'); } },
+    sankhau: { step: 0.11,                                        // trống dồn + chũm chọe "ta-da"
+      beat(t, st, x) { many(3, i => hit(t + i * st / 3, 0.04 + x * 0.22, 'bandpass', 1900, 0.8, 0.05)); many(2, () => click(t + R() * st, 0.2 + R() * 0.2)); },
+      end(e) { thump(e, 0.6, 120, 45, 0.25); hit(e, 0.28, 'highpass', 5500, 0.7, 1.3); hit(e, 0.25, 'bandpass', 1900, 0.8, 0.15); [0.05, 0.12, 0.2].forEach((d, i) => click(e + d, 0.4 / (i + 1))); } },
+  };
   return {
     get on() { return on; },
     toggle() { on = !on; localStorage.setItem('bc_sound', on ? 'on' : 'off'); if (on) init(); return on; },
@@ -1438,16 +1472,10 @@ const SFX = (() => {
     // Lắc bát trong `sec` giây: mỗi nhịp lắc có 1 tiếng bát + vài tiếng xúc xắc va nhau, cuối cùng xúc xắc lăn rồi dừng
     shake(sec = 1.6) {
       if (!on) return; init();
-      const t0 = ctx.currentTime + 0.02, step = 0.11, beats = Math.floor((sec - 0.25) / step);
-      for (let b = 0; b < beats; b++) {
-        const t = t0 + b * step;
-        thump(t, 0.25 + Math.random() * 0.15);
-        const n = 3 + (Math.random() * 3 | 0);
-        for (let k = 0; k < n; k++) click(t + Math.random() * step, 0.25 + Math.random() * 0.35);
-      }
-      const end = t0 + beats * step;
-      thump(end, 0.45);
-      [0.03, 0.08, 0.14, 0.21, 0.29].forEach((d, i) => click(end + d, 0.5 / (i + 1)));
+      const P = SHAKES[THEME] || SHAKES.goc;
+      const t0 = ctx.currentTime + 0.02, step = P.step, beats = Math.floor((sec - 0.25) / step);
+      for (let b = 0; b < beats; b++) P.beat(t0 + b * step, step, b / beats);
+      P.end(t0 + beats * step);
     },
     reveal() { if (!on) return; init(); whoosh(ctx.currentTime); },
     win() { if (!on) return; init(); const t = ctx.currentTime + 0.25; [523, 659, 784, 1047].forEach((f, i) => tone(t + i * 0.09, f, 0.35)); },
@@ -1477,33 +1505,23 @@ sndBtn.onclick = () => { sndBtn.textContent = SFX.toggle() ? '🔊' : '🔇'; };
   for (let i = 0; i < 14; i++) h += `<i style="left:${(Math.random()*100).toFixed(1)}%;--s:${(8+Math.random()*9).toFixed(0)}px;--d:${(9+Math.random()*9).toFixed(1)}s;--w:${(-Math.random()*18).toFixed(1)}s;--x:${(Math.random()*160-60).toFixed(0)}px"></i>`;
   roi.innerHTML = h; })();
 const MUSIC = (() => {
-  // Nhạc nền Tết tự sáng tác (ngũ cung Đô Rê Fa Son La), phối: sáo trúc dẫn giai điệu, đàn tranh rải và vuốt dây,
-  // trống cơm, mõ, phách, chũm chọe, có tiếng vang cho ấm. Bố cục: dạo đầu → A → A' → B → A'' rồi lặp.
+  // Mỗi giao diện một bài nhạc nền tự sáng tác (tổng hợp bằng Web Audio), giai điệu – nhịp – nhạc cụ khác nhau:
+  //  gốc: sáo trúc + đàn tranh (ngũ cung Việt) · Neon: synthwave · Hoàng Kim: đàn bầu + cồng chiêng, trang trọng
+  //  Sắc Xuân: chuông + đàn gảy, vui tươi · Sòng VIP: lounge jazz, đàn Rhodes, bass đi · Tối Giản: piano nhẹ
+  //  Sân Khấu: kèn đồng + trống diễu hành
   let on = localStorage.getItem('bc_music') !== 'off', playing = false, master = null, wet = null, timer = null, step = 0, nextT = 0;
-  const BEAT = 60 / 112 / 2;                                      // nốt móc đơn ở 112 nhịp/phút
   const F = n => 440 * Math.pow(2, (n - 69) / 12);
-  const NOTE = { C3:48, D3:50, F3:53, G3:55, A3:57, C4:60, D4:62, F4:65, G4:67, A4:69, C5:72, D5:74, F5:77, G5:79, A5:81, C6:84, D6:86, F2:41, G2:43, A2:45 };
+  const M = n => { const m = /^([A-G])(#|b)?(\d)$/.exec(n); return 12 * (+m[3] + 1) + { C:0, D:2, E:4, F:5, G:7, A:9, B:11 }[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0); };
   const p = s => s.split(' ').map(x => { const [n, d] = x.split(':'); return [n, +d]; });   // "G4:2 A4:1" → [[G4,2],[A4,1]]
-  // Mỗi ô nhịp 8 móc đơn. R = nghỉ
-  const A  = p('G4:2 A4:1 C5:1 D5:2 C5:1 D5:1 F5:3 D5:1 C5:2 A4:2 G4:2 A4:1 C5:1 A4:2 G4:1 F4:1 G4:6 R:2 C5:1 D5:1 F5:2 D5:1 C5:1 A4:2 C5:2 D5:2 G4:4 F4:1 G4:1 A4:2 C5:1 A4:1 G4:2 A4:2 G4:1 A4:1 C5:4');
-  const A2 = p('G4:1 A4:1 C5:2 D5:2 F5:1 D5:1 F5:2 G5:1 F5:1 D5:2 C5:2 A4:1 C5:1 D5:2 C5:1 A4:1 G4:1 F4:1 G4:6 R:2 C5:1 D5:1 F5:2 G5:1 F5:1 D5:2 C5:2 D5:2 G4:4 F4:1 G4:1 A4:2 C5:2 D5:2 C5:4 R:4');
-  const B  = p('D5:1 F5:1 G5:2 A5:2 G5:1 F5:1 G5:3 F5:1 D5:2 C5:2 D5:1 F5:1 G5:2 F5:1 D5:1 C5:2 A4:4 C5:2 D5:2 F5:2 G5:1 A5:1 C6:2 A5:1 G5:1 A5:3 G5:1 F5:2 D5:2 C5:1 D5:1 F5:2 D5:1 C5:1 A4:2 G4:2 A4:2 C5:4');
-  const CH_A = ['C','F','C','G','F','G','F','C'], CH_B = ['F','G','F','C','F','G','C','C'];
-  const ROOT = { C:'C3', F:'F2', G:'G2' };
-  const ARP = { C:['C4','G4','C5','D5','C5','G4','D5','C5'], F:['F3','C4','F4','G4','F4','C4','A4','F4'], G:['G3','D4','G4','A4','G4','D4','C5','G4'] };
-  // Lắp bài: [giai điệu, hợp âm, nhạc cụ dẫn, có vuốt dây ở đầu đoạn]
-  const SECTIONS = [[null, ['C','C'], null, true], [A, CH_A, 'sao', false], [A2, CH_A, 'tranh', false], [B, CH_B, 'sao', true], [A, CH_A, 'sao', false]];
-  const song = [];   // mỗi phần tử = 1 móc đơn: { mel:[n,d,inst]|null, ch, bar, sec, gliss }
-  SECTIONS.forEach(([mel, chs, inst, gl], si) => {
-    const len = chs.length * 8, slots = Array.from({ length: len }, (_, k) => ({ mel: null, ch: chs[k >> 3], k, sec: si, gliss: gl && k === 0, end: k === len - 1 }));
-    if (mel) { let t = 0; mel.forEach(([n, d]) => { if (n !== 'R') slots[t].mel = [n, d, inst]; t += d; }); }
-    song.push(...slots);
-  });
-  const INTRO = 16;                                                // dạo đầu chỉ phát một lần, sau đó lặp từ đoạn A
-  const LOOP = song.length - INTRO;
+  // Hợp âm (số MIDI, quãng 3)
+  const CH = { C:[48,52,55], Dm:[50,53,57], Em:[52,55,59], F:[53,57,60], G:[55,59,62], Am:[57,60,64], Cm:[48,51,55], Fm:[53,56,60], Ab:[56,60,63], Bb:[58,62,65],
+    C7M:[48,52,55,59], Am7:[57,60,64,67], Dm7:[50,53,57,60], G7:[55,59,62,65] };
+  const ext = ch => { const t = CH[ch]; return [...t, ...t.map(x => x + 12)]; };
 
   // ----- Nhạc cụ -----
   function out(node, dry = 1, rev = 0.3) { const g = SFX.ctx().createGain(); g.gain.value = dry; node.connect(g).connect(master); if (rev) { const r = SFX.ctx().createGain(); r.gain.value = rev; node.connect(r).connect(wet); } }
+  function env(g, t, vol, a, hold, rel) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + a); if (hold > a) g.gain.setValueAtTime(vol, t + hold); g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(hold, a) + rel); }
+  function osc(ctx, type, f, t, end, det = 0) { const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); o.detune.value = det; o.start(t); o.stop(end); return o; }
   function sao(ctx, t, f, dur, vol = 0.16) {                       // sáo trúc: tiếng gió + rung hơi, luyến nhẹ
     const o = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain();
     o.type = 'sine'; o2.type = 'triangle';
@@ -1515,7 +1533,6 @@ const MUSIC = (() => {
     const g2 = ctx.createGain(); g2.gain.value = 0.08;
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.06);
     g.gain.setValueAtTime(vol * 0.85, t + Math.max(0.07, dur - 0.06)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.12);
-    // tiếng hơi thổi
     const nz = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), ng = ctx.createGain(); nz.buffer = noise(ctx);
     bp.type = 'bandpass'; bp.frequency.value = f * 2; bp.Q.value = 2;
     ng.gain.setValueAtTime(0.0001, t); ng.gain.exponentialRampToValueAtTime(vol * 0.35, t + 0.03); ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
@@ -1536,14 +1553,10 @@ const MUSIC = (() => {
     o.connect(lp); o2.connect(g2).connect(lp); lp.connect(g); out(g, 1, 0.35);
     [o, o2, lfo].forEach(x => { x.start(t); x.stop(t + dur + 0.9); });
   }
-  function gliss(ctx, t) {                                         // vuốt dây đàn tranh từ thấp lên cao
-    const run = ['C4','D4','F4','G4','A4','C5','D5','F5','G5','A5','C6','D6'];
-    run.forEach((n, i) => tranh(ctx, t + i * 0.045, F(NOTE[n]), 0.4, 0.09, false));
-  }
-  function bass(ctx, t, f, v = 0.3) {
+  function bass(ctx, t, f, v = 0.3, len = 1.0) {
     const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.value = f;
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.0);
-    o.connect(g); out(g, 1, 0.1); o.start(t); o.stop(t + 1.1);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.connect(g); out(g, 1, 0.1); o.start(t); o.stop(t + len + 0.1);
   }
   function drum(ctx, t, v = 0.42) {                                // trống cơm
     const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine';
@@ -1557,55 +1570,256 @@ const MUSIC = (() => {
     g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
     o.connect(g); out(g, 1, 0.12); o.start(t); o.stop(t + 0.09);
   }
-  function phach(ctx, t, v = 0.12) {                               // phách tre: tiếng gõ khô
-    const s = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise(ctx);
-    bp.type = 'bandpass'; bp.frequency.value = 2400; bp.Q.value = 4;
-    g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
-    s.connect(bp).connect(g); out(g, 1, 0.15); s.start(t, Math.random(), 0.06);
+  function nz(ctx, t, v, type, f, q, dur, rev = 0.15, a = 0.002) { // tiếng ồn qua bộ lọc (phách, hi-hat, trống con, chổi…)
+    const s = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise(ctx);
+    fl.type = type; fl.frequency.value = f; fl.Q.value = q; env(g, t, v, a, a, dur);
+    s.connect(fl).connect(g); out(g, 1, rev); s.start(t, Math.random() * 0.5, dur + 0.05);
   }
-  function cymbal(ctx, t, v = 0.06) {
-    const s = ctx.createBufferSource(), hp = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise(ctx);
-    hp.type = 'highpass'; hp.frequency.value = 6500;
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.1);
-    s.connect(hp).connect(g); out(g, 1, 0.3); s.start(t, Math.random(), 1.2);
+  const phach = (ctx, t, v = 0.12) => nz(ctx, t, v, 'bandpass', 2400, 4, 0.05);
+  const cymbal = (ctx, t, v = 0.06) => nz(ctx, t, v, 'highpass', 6500, 0.7, 1.1, 0.3, 0.01);
+  const hat = (ctx, t, v = 0.035, open = false) => nz(ctx, t, v, 'highpass', 7500, 0.7, open ? 0.3 : 0.04, 0.1);
+  const brush = (ctx, t, v = 0.05) => nz(ctx, t, v, 'bandpass', 3500, 0.6, 0.18, 0.2, 0.03);
+  function snare(ctx, t, v = 0.18) { nz(ctx, t, v, 'bandpass', 1900, 0.8, 0.14, 0.2); const o = osc(ctx, 'triangle', 200, t, t + 0.1), g = ctx.createGain(); env(g, t, v * 0.6, 0.002, 0.002, 0.07); o.connect(g); out(g, 1, 0.1); }
+  function clap(ctx, t, v = 0.14) { [0, 0.011, 0.022].forEach((d, i) => nz(ctx, t + d, v, 'bandpass', 1400, 1.2, i === 2 ? 0.14 : 0.02, 0.25)); }
+  function kick(ctx, t, v = 0.5) { const o = osc(ctx, 'sine', 130, t, t + 0.35), g = ctx.createGain(); o.frequency.exponentialRampToValueAtTime(42, t + 0.12); env(g, t, v, 0.002, 0.002, 0.3); o.connect(g); out(g, 1, 0.05); }
+  function gong(ctx, t, v = 0.22) {                                // cồng chiêng
+    [[1, 1], [1.48, .5], [2.02, .35], [2.74, .2], [3.6, .1]].forEach(([r, a]) => { const o = osc(ctx, 'sine', 98 * r, t, t + 4); o.frequency.exponentialRampToValueAtTime(98 * r * 0.985, t + 3); const g = ctx.createGain(); env(g, t, v * a, 0.01, 0.01, 3.5 / r + 0.6); o.connect(g); out(g, 1, 0.6); });
+  }
+  function ding(ctx, t, f = 2637, v = 0.04) { const o = osc(ctx, 'sine', f, t, t + 1), g = ctx.createGain(); env(g, t, v, 0.002, 0.002, 0.9); o.connect(g); out(g, 1, 0.4); }
+  function synth(ctx, t, f, dur, vol = 0.07, bright = 6) {         // synth răng cưa đôi (Neon)
+    const g = ctx.createGain(), lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 5;
+    lp.frequency.setValueAtTime(f * 1.5, t); lp.frequency.exponentialRampToValueAtTime(Math.min(f * bright, 16000), t + 0.03); lp.frequency.exponentialRampToValueAtTime(f * 2, t + dur + 0.1);
+    [-8, 8].forEach(c => osc(ctx, 'sawtooth', f, t, t + dur + 0.3, c).connect(lp));
+    env(g, t, vol, 0.008, Math.max(0.02, dur - 0.03), 0.18); lp.connect(g); out(g, 1, 0.35);
+  }
+  function sbass(ctx, t, f, dur, vol = 0.12) {
+    const g = ctx.createGain(), lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 6;
+    lp.frequency.setValueAtTime(f * 6, t); lp.frequency.exponentialRampToValueAtTime(f * 1.3, t + dur);
+    osc(ctx, 'sawtooth', f, t, t + dur + 0.1).connect(lp); env(g, t, vol, 0.005, 0.005, dur); lp.connect(g); out(g, 1, 0.05);
+  }
+  function bell(ctx, t, f, dur, vol = 0.08, ratio = 3.5) {         // chuông FM (Sắc Xuân), ratio 1 = đàn vibraphone
+    const c = osc(ctx, 'sine', f, t, t + dur + 1.6), m = osc(ctx, 'sine', f * ratio, t, t + dur + 1.6), mg = ctx.createGain(), g = ctx.createGain();
+    mg.gain.setValueAtTime(f * 2, t); mg.gain.exponentialRampToValueAtTime(f * 0.05, t + 1); m.connect(mg).connect(c.frequency);
+    env(g, t, vol, 0.004, 0.004, Math.max(dur, 0.3) + 1.2); c.connect(g); out(g, 1, 0.4);
+  }
+  function piano(ctx, t, f, dur, vol = 0.13) {                     // piano mềm (Tối Giản)
+    const g = ctx.createGain(), lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(Math.min(f * 7, 9000), t); lp.frequency.exponentialRampToValueAtTime(f * 2.5, t + 1.2);
+    [[1, 1], [2, .45], [3, .2], [4, .09]].forEach(([r, a]) => { const o = osc(ctx, 'sine', f * r, t, t + dur + 2.2, r * 1.5), og = ctx.createGain(); og.gain.value = a; o.connect(og).connect(lp); });
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.006); g.gain.exponentialRampToValueAtTime(vol * 0.35, t + 0.4);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + Math.min(dur + 1.4, 3.6)); lp.connect(g); out(g, 1, 0.45);
+  }
+  function rhodes(ctx, t, f, dur, vol = 0.1) {                     // đàn điện Rhodes (Sòng VIP)
+    const g = ctx.createGain(), tg = ctx.createGain(), lfo = osc(ctx, 'sine', 4.5, t, t + dur + 1);
+    const ld = ctx.createGain(); ld.gain.value = 0.25; lfo.connect(ld).connect(tg.gain); tg.gain.value = 0.75;
+    osc(ctx, 'sine', f, t, t + dur + 1).connect(g);
+    const b = osc(ctx, 'sine', f * 4, t, t + 0.3), bg = ctx.createGain(); env(bg, t, vol * 0.25, 0.002, 0.002, 0.18); b.connect(bg).connect(tg);
+    env(g, t, vol, 0.004, Math.max(0.05, dur * 0.6), 0.8); g.connect(tg); out(tg, 1, 0.35);
+  }
+  function brass(ctx, t, f, dur, vol = 0.09) {                     // kèn đồng (Sân Khấu)
+    const g = ctx.createGain(), lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 1.5;
+    lp.frequency.setValueAtTime(f, t); lp.frequency.exponentialRampToValueAtTime(Math.min(f * 6, 12000), t + 0.06); lp.frequency.exponentialRampToValueAtTime(f * 3, t + 0.3);
+    const lfo = osc(ctx, 'sine', 5.5, t, t + dur + 0.2), lg = ctx.createGain(); lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(f * 0.008, t + Math.min(dur, 0.4));
+    [-5, 5].forEach(c => { const o = osc(ctx, 'sawtooth', f, t, t + dur + 0.2, c); lfo.connect(lg).connect(o.frequency); o.connect(lp); });
+    env(g, t, vol, 0.03, Math.max(0.04, dur - 0.04), 0.12); lp.connect(g); out(g, 1, 0.3);
+  }
+  function danbau(ctx, t, f, dur, vol = 0.17) {                    // đàn bầu: luyến cao độ, rung sâu (Hoàng Kim)
+    const o = osc(ctx, 'sine', f * 0.93, t, t + dur + 0.5), o2 = osc(ctx, 'triangle', f * 2, t, t + dur + 0.5), g = ctx.createGain(), g2 = ctx.createGain();
+    o.frequency.exponentialRampToValueAtTime(f, t + 0.16); o2.frequency.setValueAtTime(f * 1.86, t); o2.frequency.exponentialRampToValueAtTime(f * 2, t + 0.16);
+    const lfo = osc(ctx, 'sine', 5.5, t, t + dur + 0.5), lg = ctx.createGain(); lg.gain.setValueAtTime(0, t); lg.gain.setValueAtTime(0, t + 0.22); lg.gain.linearRampToValueAtTime(f * 0.022, t + Math.max(0.3, dur));
+    lfo.connect(lg); lg.connect(o.frequency); g2.gain.value = 0.12; o2.connect(g2).connect(g); o.connect(g);
+    env(g, t, vol, 0.02, Math.max(0.05, dur - 0.05), 0.35); out(g, 1, 0.5);
+  }
+  function pad(ctx, t, fs, dur, vol = 0.03) {
+    const g = ctx.createGain(), lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1800;
+    fs.forEach(f => [-9, 9].forEach(c => osc(ctx, 'triangle', f, t, t + dur + 1, c).connect(lp)));
+    env(g, t, vol, 0.4, Math.max(0.5, dur - 0.3), 0.8); lp.connect(g); out(g, 1, 0.5);
   }
   let nbuf = null;
   function noise(ctx) {
     if (nbuf) return nbuf; const len = ctx.sampleRate * 2; nbuf = ctx.createBuffer(1, len, ctx.sampleRate);
     const d = nbuf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1; return nbuf;
   }
-  function makeReverb(ctx) {                                        // tiếng vang phòng (tạo bằng nhiễu tắt dần)
-    const len = ctx.sampleRate * 2.2, ir = ctx.createBuffer(2, len, ctx.sampleRate);
+  function makeReverb(ctx, sec = 2.2) {                            // tiếng vang phòng (tạo bằng nhiễu tắt dần)
+    const len = ctx.sampleRate * sec, ir = ctx.createBuffer(2, len, ctx.sampleRate);
     for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
     const cv = ctx.createConvolver(); cv.buffer = ir; return cv;
   }
 
+  // ----- Các bài nhạc. sections: [giai điệu, hợp âm từng ô nhịp (8 móc đơn), nhạc cụ dẫn, có mở đầu ở ô nhịp đầu] -----
+  let BEAT = 0.25, ST = null;
+  const Fn = n => F(M(n) + ST.tr), Fm = m => F(m + ST.tr);
+  const STYLES = {
+    goc: (() => {
+      const A  = 'G4:2 A4:1 C5:1 D5:2 C5:1 D5:1 F5:3 D5:1 C5:2 A4:2 G4:2 A4:1 C5:1 A4:2 G4:1 F4:1 G4:6 R:2 C5:1 D5:1 F5:2 D5:1 C5:1 A4:2 C5:2 D5:2 G4:4 F4:1 G4:1 A4:2 C5:1 A4:1 G4:2 A4:2 G4:1 A4:1 C5:4';
+      const A2 = 'G4:1 A4:1 C5:2 D5:2 F5:1 D5:1 F5:2 G5:1 F5:1 D5:2 C5:2 A4:1 C5:1 D5:2 C5:1 A4:1 G4:1 F4:1 G4:6 R:2 C5:1 D5:1 F5:2 G5:1 F5:1 D5:2 C5:2 D5:2 G4:4 F4:1 G4:1 A4:2 C5:2 D5:2 C5:4 R:4';
+      const B  = 'D5:1 F5:1 G5:2 A5:2 G5:1 F5:1 G5:3 F5:1 D5:2 C5:2 D5:1 F5:1 G5:2 F5:1 D5:1 C5:2 A4:4 C5:2 D5:2 F5:2 G5:1 A5:1 C6:2 A5:1 G5:1 A5:3 G5:1 F5:2 D5:2 C5:1 D5:1 F5:2 D5:1 C5:1 A4:2 G4:2 A4:2 C5:4';
+      const CA = ['C','F','C','G','F','G','F','C'], CB = ['F','G','F','C','F','G','C','C'];
+      const ROOT = { C:'C3', F:'F2', G:'G2' };
+      const ARP = { C:['C4','G4','C5','D5','C5','G4','D5','C5'], F:['F3','C4','F4','G4','F4','C4','A4','F4'], G:['G3','D4','G4','A4','G4','D4','C5','G4'] };
+      return { bpm:112, tr:0, vol:0.38, wet:0.5,
+        sections: [[null, ['C','C'], null, true], [A, CA, 'sao'], [A2, CA, 'tranh'], [B, CB, 'sao', true], [A, CA, 'sao']],
+        lead(ctx, t, f, dur, d, inst) {
+          if (inst === 'sao') { sao(ctx, t, f, dur); if (d >= 3 && Math.random() < .6) sao(ctx, t + dur * 0.55, f * 1.122, BEAT * 0.35, 0.07); }   // láy nốt khi ngân dài
+          else { tranh(ctx, t, f, dur, 0.22); tranh(ctx, t, f / 2, dur, 0.08, false); }
+        },
+        gliss(ctx, t) { ['C4','D4','F4','G4','A4','C5','D5','F5','G5','A5','C6','D6'].forEach((n, i) => tranh(ctx, t + i * 0.045, Fn(n), 0.4, 0.09, false)); },
+        groove(ctx, t, s, beat, k, intro) {
+          const arp = ARP[s.ch]; if (arp) tranh(ctx, t, Fn(arp[beat]), BEAT * 1.6, s.mel && s.mel[2] === 'tranh' ? 0.04 : 0.06, false);
+          if (beat === 0) { bass(ctx, t, Fn(ROOT[s.ch])); drum(ctx, t); }
+          if (beat === 4) { bass(ctx, t, Fn(ROOT[s.ch]) * 1.5, 0.22); drum(ctx, t, 0.25); }
+          if (beat === 2 || beat === 6) phach(ctx, t);
+          if (beat % 2 === 1) mo(ctx, t, beat === 7 ? 0.1 : 0.05);
+          if (k % 32 === 0 && !intro) cymbal(ctx, t);
+        },
+        fill(ctx, t) { drum(ctx, t, 0.3); drum(ctx, t + BEAT / 2, 0.36); },
+      };
+    })(),
+
+    neon: (() => {   // synthwave, La thứ ngũ cung, 124 nhịp/phút
+      const A = 'A4:2 C5:1 D5:1 E5:2 G5:2 E5:1 D5:1 C5:2 D5:4 A4:2 C5:1 D5:1 E5:2 A5:2 G5:1 E5:1 D5:2 E5:4 C5:2 D5:1 E5:1 G5:2 E5:2 D5:1 C5:1 A4:2 G4:2 A4:2 C5:1 D5:1 E5:2 D5:1 C5:1 D5:2 A4:6 R:2';
+      const B = 'E5:1 G5:1 A5:2 G5:1 E5:1 D5:2 E5:3 D5:1 C5:4 D5:1 E5:1 G5:2 E5:1 D5:1 C5:2 A4:4 R:2 G4:1 A4:1 C5:2 E5:2 G5:2 A5:2 C6:3 A5:1 G5:4 E5:1 G5:1 E5:1 D5:1 C5:2 D5:2 E5:6 R:2';
+      const CA = ['Am','F','C','G','Am','F','G','Am'], CB = ['F','G','Am','Am','F','G','Em','Am'], PAT = [0,1,2,3,4,3,2,1];
+      return { bpm:124, tr:0, vol:0.3, wet:0.3,
+        sections: [[null, ['Am','Am'], null, true], [A, CA, 'syn'], [A, CA, 'syn2'], [B, CB, 'syn'], [A, CA, 'syn2']],
+        lead(ctx, t, f, dur, d, inst) { synth(ctx, t, f, dur, 0.06); if (inst === 'syn2') { synth(ctx, t, f * 2, dur, 0.022, 4); bell(ctx, t, f * 2, dur, 0.02, 1); } },
+        gliss(ctx, t) { [57,60,62,64,67,69,72,74,76,79,81,84].forEach((m, i) => synth(ctx, t + i * 0.04, Fm(m), 0.12, 0.025, 8)); },
+        groove(ctx, t, s, beat, k, intro) {
+          const tn = ext(s.ch); synth(ctx, t, Fm(tn[PAT[beat]] + 12), BEAT * 0.7, 0.022, 9);
+          sbass(ctx, t, Fm(CH[s.ch][0] - 12), BEAT * 0.85, beat % 2 ? 0.08 : 0.12);
+          if (beat % 2 === 0) kick(ctx, t, 0.42); else hat(ctx, t, 0.03, beat === 7 && (k >> 3) % 2 === 1);
+          if (beat === 2 || beat === 6) clap(ctx, t, 0.12);
+          if (k % 32 === 0 && !intro) cymbal(ctx, t, 0.05);
+        },
+        fill(ctx, t) { [0, 0.25, 0.5, 0.75].forEach(d => snare(ctx, t + d * BEAT, 0.1)); },
+      };
+    })(),
+
+    hoangkim: (() => {   // đàn bầu + cồng chiêng, Đô thứ ngũ cung, 76 nhịp/phút, trang trọng
+      const A = 'C5:3 Eb5:1 F5:4 G5:2 F5:1 Eb5:1 F5:4 Eb5:2 C5:2 Bb4:2 C5:2 G4:8 Bb4:2 C5:2 Eb5:2 F5:2 G5:3 Bb5:1 G5:2 F5:2 Eb5:2 F5:1 Eb5:1 C5:2 Bb4:2 C5:8';
+      const B = 'G5:2 Bb5:2 C6:4 Bb5:2 G5:1 F5:1 G5:4 F5:2 Eb5:2 F5:2 G5:2 Eb5:4 C5:4 Eb5:2 F5:2 G5:2 Bb5:2 C6:3 Bb5:1 G5:4 F5:2 Eb5:1 C5:1 Bb4:2 G4:2 C5:8';
+      const CA = ['Cm','Cm','Ab','Cm','Bb','Cm','Ab','Cm'], CB = ['Ab','Bb','Fm','Cm','Ab','Cm','Bb','Cm'], PAT = [0,2,1,2];
+      return { bpm:76, tr:-2, vol:0.3, wet:0.65,
+        sections: [[null, ['Cm','Cm'], null, true], [A, CA, 'bau'], [A, CA, 'tranh'], [B, CB, 'bau'], [A, CA, 'bau']],
+        lead(ctx, t, f, dur, d, inst) { if (inst === 'bau') danbau(ctx, t, f, dur); else { tranh(ctx, t, f, dur, 0.2); tranh(ctx, t, f / 2, dur, 0.07, false); } },
+        gliss(ctx, t) { gong(ctx, t, 0.26); ['C4','Eb4','F4','G4','Bb4','C5','Eb5','F5','G5','Bb5','C6'].forEach((n, i) => tranh(ctx, t + 0.3 + i * 0.06, Fn(n), 0.5, 0.07, false)); },
+        groove(ctx, t, s, beat, k, intro) {
+          const tn = ext(s.ch);
+          if (beat % 2 === 0) tranh(ctx, t, Fm(tn[PAT[beat >> 1]] + 12), BEAT * 3, 0.05, false);
+          if (beat === 0) { bass(ctx, t, Fm(CH[s.ch][0] - 12), 0.28, 1.6); drum(ctx, t, 0.4); pad(ctx, t, CH[s.ch].map(Fm), BEAT * 8, 0.022); }
+          if (beat === 4) bass(ctx, t, Fm(CH[s.ch][2] - 12), 0.16, 1.2);
+          if (beat === 5) drum(ctx, t, 0.2);
+          if (beat === 7) drum(ctx, t, 0.14);
+          if (beat === 3) mo(ctx, t, 0.05);
+          if (k % 32 === 0 && !intro) gong(ctx, t, 0.2);
+        },
+        fill(ctx, t) { [0, 0.33, 0.66].forEach((d, i) => drum(ctx, t + d * BEAT, 0.22 + i * 0.08)); },
+      };
+    })(),
+
+    sacxuan: (() => {   // chuông + đàn gảy, Rê trưởng ngũ cung, 104 nhịp/phút, vui tươi
+      const A = 'E5:1 G5:1 A5:2 G5:1 E5:1 D5:2 C5:1 D5:1 E5:2 G5:4 A5:1 G5:1 E5:2 D5:1 C5:1 D5:2 E5:6 R:2 C5:1 D5:1 E5:1 G5:1 A5:2 C6:2 A5:1 G5:1 A5:2 G5:4 E5:1 D5:1 C5:2 D5:1 E5:1 D5:2 C5:6 R:2';
+      const B = 'G5:2 A5:1 G5:1 E5:2 G5:2 A5:2 C6:2 D6:4 C6:1 A5:1 G5:2 A5:1 G5:1 E5:2 D5:6 R:2 E5:2 G5:1 E5:1 D5:2 C5:2 A4:2 C5:2 D5:4 E5:1 G5:1 A5:1 G5:1 E5:2 D5:2 C5:8';
+      const CA = ['C','C','Am','Em','F','C','G','C'], CB = ['C','F','Am','G','C','Am','G','C'], PAT = [0,2,1,2,3,2,1,2];
+      return { bpm:104, tr:2, vol:0.34, wet:0.4,
+        sections: [[null, ['C','C'], null, true], [A, CA, 'bell'], [A, CA, 'pluck'], [B, CB, 'bell'], [A, CA, 'bell']],
+        lead(ctx, t, f, dur, d, inst) { if (inst === 'bell') { bell(ctx, t, f, dur, 0.075); tranh(ctx, t, f, dur, 0.05, false); } else { tranh(ctx, t, f, dur, 0.17, false); bell(ctx, t, f * 2, dur, 0.018); } },
+        gliss(ctx, t) { [72,74,76,79,81,84,86,88,91,93,96].forEach((m, i) => bell(ctx, t + i * 0.05, Fm(m), 0.2, 0.025)); },
+        groove(ctx, t, s, beat, k, intro) {
+          const tn = ext(s.ch); tranh(ctx, t, Fm(tn[PAT[beat]] + 12), BEAT * 1.4, 0.045, false);
+          if (beat === 0 || beat === 3 || beat === 4) { bass(ctx, t, Fm(CH[s.ch][beat === 3 ? 2 : 0] - 12), beat === 3 ? 0.14 : 0.22, 0.5); kick(ctx, t, beat === 3 ? 0.18 : 0.3); }
+          if (beat === 2 || beat === 6) clap(ctx, t, 0.07);
+          hat(ctx, t, beat % 2 ? 0.018 : 0.026);
+          if (k % 16 === 0) ding(ctx, t, Fm(100), 0.035);
+          if (k % 32 === 0 && !intro) cymbal(ctx, t, 0.04);
+        },
+        fill(ctx, t) { [0, 0.5].forEach(d => clap(ctx, t + d * BEAT, 0.08)); },
+      };
+    })(),
+
+    vip: (() => {   // lounge jazz, đàn Rhodes + bass đi + chổi trống, Mi giáng trưởng, 96 nhịp/phút, nhịp swing
+      const A = 'E5:2 G5:1 A5:1 G5:2 E5:2 D5:1 E5:1 D5:1 C5:1 A4:4 D5:2 F5:1 A5:1 G5:2 F5:2 E5:1 D5:1 B4:2 G4:4 E5:2 G5:1 A5:1 C6:2 A5:2 G5:1 A5:1 G5:1 E5:1 D5:4 F5:2 E5:1 D5:1 B4:2 D5:2 C5:6 R:2';
+      const B = 'A5:2 G5:1 E5:1 C5:2 E5:2 G5:3 E5:1 D5:4 F5:2 A5:1 C6:1 B5:2 A5:2 G5:6 R:2 E5:2 F5:1 G5:1 A5:2 G5:2 F5:1 E5:1 D5:1 E5:1 C5:4 D5:2 F5:1 E5:1 D5:2 B4:2 C5:8';
+      const CA = ['C7M','Am7','Dm7','G7','C7M','Am7','G7','C7M'], CB = ['Am7','C7M','Dm7','G7','C7M','Am7','G7','C7M'];
+      return { bpm:96, tr:3, swing:0.33, vol:0.36, wet:0.35,
+        sections: [[null, ['C7M','G7'], null, true], [A, CA, 'rho'], [A, CA, 'vib'], [B, CB, 'rho'], [A, CA, 'rho']],
+        lead(ctx, t, f, dur, d, inst) { if (inst === 'rho') rhodes(ctx, t, f, dur, 0.1); else bell(ctx, t, f, dur, 0.07, 1); },
+        gliss(ctx, t) { CH.C7M.forEach((m, i) => rhodes(ctx, t + i * 0.07, Fm(m + 12), 1.4, 0.04)); },
+        groove(ctx, t, s, beat, k, intro) {
+          const c = CH[s.ch], walk = [c[0], c[1], c[2], CH[s.nx][0] - 1];
+          if (beat % 2 === 0) bass(ctx, t, Fm(walk[beat >> 1] - 12), 0.24, BEAT * 1.9);
+          if (beat % 2 === 0 || beat === 3 || beat === 7) nz(ctx, t, beat % 2 ? 0.016 : 0.024, 'highpass', 9000, 0.7, 0.12, 0.2);   // ride
+          if (beat === 2 || beat === 6) brush(ctx, t, 0.05);
+          if (beat === 0) kick(ctx, t, 0.12);
+          if (beat === 3 || beat === 6) c.forEach(m => rhodes(ctx, t, Fm(m + 12), BEAT * 1.2, 0.022));
+        },
+        fill(ctx, t) { brush(ctx, t, 0.07); brush(ctx, t + BEAT * 0.5, 0.06); },
+      };
+    })(),
+
+    toigian: (() => {   // piano nhẹ + nền dây, La trưởng, 80 nhịp/phút, không trống
+      const A = 'E5:4 G5:2 E5:2 D5:6 C5:2 A4:4 C5:2 D5:2 E5:8 G5:4 A5:2 G5:2 E5:6 D5:2 C5:4 D5:2 E5:2 C5:8';
+      const B = 'A5:4 G5:2 E5:2 G5:6 E5:2 D5:4 E5:2 G5:2 A5:8 C6:4 A5:2 G5:2 E5:4 G5:4 D5:4 E5:2 D5:2 C5:8';
+      const CA = ['C','G','Am','Em','F','C','G','C'], CB = ['F','C','G','Am','F','C','G','C'], PAT = [0,1,2,1];
+      return { bpm:80, tr:-3, vol:0.6, wet:0.55,
+        sections: [[null, ['C','C'], null, false], [A, CA, 'pno'], [A, CA, 'pno2'], [B, CB, 'pno'], [A, CA, 'pno2']],
+        lead(ctx, t, f, dur, d, inst) { piano(ctx, t, f, dur, 0.12); if (inst === 'pno2') piano(ctx, t, f * 2, dur, 0.035); },
+        groove(ctx, t, s, beat, k, intro) {
+          const c = CH[s.ch];
+          if (beat === 0) { piano(ctx, t, Fm(c[0] - 12), BEAT * 8, 0.07); pad(ctx, t, c.map(Fm), BEAT * 8, 0.022); }
+          if (beat % 2 === 0) piano(ctx, t, Fm(c[PAT[beat >> 1]] + 12), BEAT * 2, 0.035);
+        },
+      };
+    })(),
+
+    sankhau: (() => {   // kèn đồng + trống diễu hành, Si giáng trưởng, 132 nhịp/phút
+      const A = 'G4:1 C5:1 E5:2 G5:3 E5:1 G5:2 E5:2 C5:4 D5:1 E5:1 F5:2 A5:3 F5:1 D5:6 G4:2 C5:1 E5:1 G5:2 C6:3 A5:1 G5:2 E5:1 F5:1 G5:4 A5:1 G5:1 F5:1 E5:1 D5:2 G5:2 C5:6 R:2';
+      const B = 'E5:2 E5:1 F5:1 G5:2 G5:2 A5:1 G5:1 F5:1 E5:1 D5:4 D5:2 D5:1 E5:1 F5:2 F5:2 G5:1 F5:1 E5:1 D5:1 C5:4 C6:2 B5:1 A5:1 G5:2 E5:2 F5:2 A5:2 G5:4 E5:1 F5:1 G5:1 A5:1 G5:2 B4:2 C5:8';
+      const CA = ['C','C','F','G','C','C','G','C'], CB = ['C','G','Dm','C','Am','F','G','C'];
+      return { bpm:132, tr:-2, vol:0.34, wet:0.3,
+        sections: [[null, ['C','G'], null, true], [A, CA, 'brass'], [A, CA, 'glock'], [B, CB, 'brass'], [A, CA, 'brass']],
+        lead(ctx, t, f, dur, d, inst) { brass(ctx, t, f, dur, 0.085); if (inst === 'glock') bell(ctx, t, f * 2, dur, 0.03, 1); },
+        gliss(ctx, t) { for (let i = 0; i < 14; i++) snare(ctx, t + i * BEAT / 2, 0.04 + i * 0.008); cymbal(ctx, t + 7 * BEAT, 0.08); },
+        groove(ctx, t, s, beat, k, intro) {
+          const c = CH[s.ch];
+          if (beat === 0 || beat === 4) { brass(ctx, t, Fm((beat ? c[2] : c[0]) - 24), BEAT * 0.9, 0.08); kick(ctx, t, 0.32); }
+          if (beat === 2 || beat === 6) { c.forEach(m => brass(ctx, t, Fm(m + 12), BEAT * 0.5, 0.018)); snare(ctx, t, 0.11); }
+          if (beat === 7) snare(ctx, t, 0.04);
+          if (beat % 2 === 1) hat(ctx, t, 0.015);
+          if (k % 32 === 0 && !intro) cymbal(ctx, t, 0.07);
+        },
+        fill(ctx, t) { [0, 0.25, 0.5, 0.75].forEach((d, i) => snare(ctx, t + d * BEAT, 0.08 + i * 0.03)); },
+      };
+    })(),
+  };
+  ST = STYLES[typeof THEME !== 'undefined' && STYLES[THEME] ? THEME : 'goc'];
+  BEAT = 60 / ST.bpm / 2;                                           // 1 móc đơn
+
+  const song = [];   // mỗi phần tử = 1 móc đơn: { mel:[n,d,inst]|null, ch, nx, k, sec, gliss, end }
+  ST.sections.forEach(([mel, chs, inst, gl], si) => {
+    const len = chs.length * 8, slots = Array.from({ length: len }, (_, k) => ({ mel: null, ch: chs[k >> 3], nx: chs[(k >> 3) + 1] || chs[0], k, sec: si, gliss: !!gl && k === 0, end: k === len - 1 }));
+    if (mel) { let t = 0; p(mel).forEach(([n, d]) => { if (n !== 'R' && t < len) slots[t].mel = [n, d, inst]; t += d; }); }
+    song.push(...slots);
+  });
+  const INTRO = ST.sections[0][0] ? 0 : ST.sections[0][1].length * 8;   // dạo đầu chỉ phát một lần, sau đó lặp
+  const LOOP = song.length - INTRO;
+
   function schedule() {
     const ctx = SFX.ctx();
     while (nextT < ctx.currentTime + 0.5) {
-      const idx = step < INTRO ? step : INTRO + (step - INTRO) % LOOP, s = song[idx], t = nextT, k = s.k, bar = k >> 3, beat = k % 8;
-      if (s.gliss) gliss(ctx, t);
-      if (s.mel) {
-        const [n, d, inst] = s.mel, f = F(NOTE[n]), dur = d * BEAT;
-        if (inst === 'sao') { sao(ctx, t, f, dur); if (d >= 3 && Math.random() < .6) sao(ctx, t + dur * 0.55, f * 1.122, BEAT * 0.35, 0.07); }   // láy nốt khi ngân dài
-        else { tranh(ctx, t, f, dur, 0.22); tranh(ctx, t, f / 2, dur, 0.08, false); }
-      }
-      // đàn tranh rải hợp âm (nhẹ, nhường giai điệu)
-      const arp = ARP[s.ch]; if (arp) tranh(ctx, t, F(NOTE[arp[beat]]), BEAT * 1.6, s.mel && s.mel[2] === 'tranh' ? 0.04 : 0.06, false);
-      if (beat === 0) { bass(ctx, t, F(NOTE[ROOT[s.ch]])); drum(ctx, t); }
-      if (beat === 4) { bass(ctx, t, F(NOTE[ROOT[s.ch]]) * 1.5, 0.22); drum(ctx, t, 0.25); }
-      if (beat === 2 || beat === 6) phach(ctx, t);
-      if (beat % 2 === 1) mo(ctx, t, beat === 7 ? 0.1 : 0.05);
-      if (k % 32 === 0 && idx >= INTRO) cymbal(ctx, t);
-      if (s.end) { drum(ctx, t, 0.3); drum(ctx, t + BEAT / 2, 0.36); }   // dồn trống cuối đoạn
+      const idx = step < INTRO ? step : INTRO + (step - INTRO) % LOOP, s = song[idx], beat = s.k % 8;
+      const t = nextT + (ST.swing && beat % 2 ? BEAT * ST.swing : 0);
+      if (s.gliss && ST.gliss) ST.gliss(ctx, t);
+      if (s.mel) { const [n, d, inst] = s.mel; ST.lead(ctx, t, Fn(n), d * BEAT, d, inst); }
+      ST.groove(ctx, t, s, beat, s.k, idx < INTRO);
+      if (s.end && ST.fill) ST.fill(ctx, t);
       nextT += BEAT; step++;
     }
   }
   function start() {
     if (playing) return; const ctx = SFX.ctx();
-    if (!master) { master = ctx.createGain(); master.connect(ctx.destination); const rv = makeReverb(ctx); wet = ctx.createGain(); wet.gain.value = 0.5; wet.connect(rv).connect(master); }
+    if (!master) { master = ctx.createGain(); master.connect(ctx.destination); const rv = makeReverb(ctx, ST.wet > 0.5 ? 3 : 2.2); wet = ctx.createGain(); wet.gain.value = ST.wet; wet.connect(rv).connect(master); }
     master.gain.cancelScheduledValues(ctx.currentTime); master.gain.setValueAtTime(0.0001, ctx.currentTime);
-    master.gain.exponentialRampToValueAtTime(0.38, ctx.currentTime + 1.5);
+    master.gain.exponentialRampToValueAtTime(ST.vol, ctx.currentTime + 1.5);
     playing = true; step = 0; nextT = ctx.currentTime + 0.1; schedule(); timer = setInterval(schedule, 100);
   }
   function stop() {
@@ -1617,7 +1831,7 @@ const MUSIC = (() => {
     get on() { return on; }, get playing() { return playing; },
     autostart() { if (on && !playing) start(); },
     toggle() { on = !on; localStorage.setItem('bc_music', on ? 'on' : 'off'); on ? start() : stop(); return on; },
-    _song: song,
+    _song: song, _style: () => ST, _styles: STYLES, _step: () => step, _melSums: () => Object.fromEntries(Object.entries(STYLES).map(([k, s]) => [k, s.sections.filter(x => x[0]).map(([m, c]) => [p(m).reduce((a, x) => a + x[1], 0), c.length * 8])])),
   };
 })();
 const musBtn = document.getElementById('mus');
@@ -1635,8 +1849,10 @@ const sym = id => id === 'hoa' ? HOA : S.find(s => s.id === id);
 // Quả bầu hồ lô vẽ riêng (thay cho emoji bí ngô)
 // Linh vật tranh dân gian (dùng với sự cho phép của tác giả, xem img/NGUON-ANH.txt)
 const IMG = { nai:'deer', bau:'gourd', ga:'rooster', ca:'fish', cua:'crab', tom:'shrimp' };
-const art = id => `<span class="art"><img src="img/${id === 'hoa' ? 'flower.svg' : IMG[id] + '.webp'}" alt="${sym(id).name}" draggable="false"></span>`;
-Object.values(IMG).forEach(n => { const i = new Image(); i.src = `img/${n}.webp`; });   // tải trước ảnh
+// Mỗi cặp giao diện một bộ hình riêng (do chủ dự án cung cấp); bản gốc giữ tranh dân gian
+const IMGD = 'img/' + ({ hoangkim:'dong/', vip:'dong/', sankhau:'vui/', neon:'vui/', sacxuan:'hoa/', toigian:'hoa/' }[THEME] || '');
+const art = id => `<span class="art"><img src="${id === 'hoa' ? 'img/flower.svg' : IMGD + IMG[id] + '.webp'}" alt="${sym(id).name}" draggable="false"></span>`;
+Object.values(IMG).forEach(n => { const i = new Image(); i.src = `${IMGD}${n}.webp`; });   // tải trước ảnh
 const rnd = () => S[crypto.getRandomValues(new Uint32Array(1))[0] % 6].id;
 
 const CFG_KEY = 'bc_cfg_v1';
@@ -1813,7 +2029,7 @@ $('optTell').onchange = e => { cfg.tell = e.target.checked; save(); updateTell()
 // Quy luật tính toán
 S.forEach(s => {
   const l = document.createElement('label');
-  l.innerHTML = `<img src="img/${IMG[s.id]}.webp" alt="">${s.name}<select data-id="${s.id}">${[1,2,3,4,5,6].map(n => `<option>${n}</option>`).join('')}</select>`;
+  l.innerHTML = `<img src="${IMGD}${IMG[s.id]}.webp" alt="">${s.name}<select data-id="${s.id}">${[1,2,3,4,5,6].map(n => `<option>${n}</option>`).join('')}</select>`;
   $('ruleNum').appendChild(l);
 });
 Object.entries(OPS).forEach(([k, t]) => $('ruleOp').add(new Option(t, k)));
