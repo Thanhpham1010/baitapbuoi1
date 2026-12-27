@@ -187,12 +187,10 @@
   .bulbs i { position:absolute; width:clamp(6px, calc(var(--U)*.95), 11px); aspect-ratio:1; margin:calc(clamp(6px, calc(var(--U)*.95), 11px) / -2);
     border-radius:50%; background:radial-gradient(circle at 35% 35%, #fff, #ffe27a 45%, #e0a400 80%); animation:chase .75s step-end infinite; }
   .bulbs i.g1 { animation-delay:-.25s; } .bulbs i.g2 { animation-delay:-.5s; }
-  @keyframes chase {
-    0% { opacity:1; box-shadow:0 0 6px 2px rgba(255,230,120,.95), 0 0 14px 4px rgba(255,190,40,.6); }
-    33.3% { opacity:.25; box-shadow:none; }
-  }
+  .bulbs i { box-shadow:0 0 6px 2px rgba(255,230,120,.8); }
+  @keyframes chase { 0% { opacity:1; } 33.3% { opacity:.25; } }
   .cell.win .ico img { animation:winPulse .9s ease-in-out infinite alternate; }
-  @keyframes winPulse { to { transform:scale(1.06); box-shadow:0 0 0 .03em #9b1b1b, 0 0 .25em rgba(255,215,90,.95); } }
+  @keyframes winPulse { to { transform:scale(1.06); } }
 
   /* Điện thoại: chừa chỗ cho nút nhạc và âm thanh ở góc phải */
   @media (max-width: 600px) { header { padding-top:36px; } }
@@ -278,10 +276,11 @@
 
   /* Phóng to kết quả khi mở bát */
   #reveal { position:fixed; inset:0; z-index:8; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3vh;
-    background:radial-gradient(circle at 50% 50%, rgba(190,40,30,.93), rgba(60,0,4,.97) 65%); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); opacity:0; pointer-events:none; transition:opacity .35s; }
-  #reveal.show { opacity:1; pointer-events:auto; }
+    background:radial-gradient(circle at 50% 50%, rgba(190,40,30,.93), rgba(60,0,4,.97) 65%); opacity:0; visibility:hidden; pointer-events:none; transition:opacity .35s, visibility 0s .35s; }
+  #reveal.show { opacity:1; visibility:visible; pointer-events:auto; transition:opacity .35s; }
   #reveal::before { content:""; position:absolute; width:140vmax; height:140vmax; left:50%; top:50%; margin:-70vmax 0 0 -70vmax;
-    background:repeating-conic-gradient(rgba(255,220,120,.16) 0 8deg, transparent 8deg 20deg); animation:spin 18s linear infinite; }
+    background:repeating-conic-gradient(rgba(255,220,120,.16) 0 8deg, transparent 8deg 20deg); }
+  #reveal.show::before { animation:spin 18s linear infinite; }
   @keyframes spin { to { transform:rotate(360deg); } }
   #fw { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
   .rv-row { position:relative; display:flex; gap:clamp(14px, 3vw, 40px); }
@@ -811,8 +810,8 @@
     background:linear-gradient(180deg, #2a0c0c, #160606);
     box-shadow:0 0 0 3px #c9a24a, 0 0 0 6px #3a1a06, 0 0 30px rgba(255,190,80,.35), inset 0 0 20px rgba(0,0,0,.6); }
   html[data-theme=sankhau] header::before { content:""; position:absolute; inset:5px; border-radius:12px; border:5px dotted #ffe08a; pointer-events:none;
-    filter:drop-shadow(0 0 3px #ffbf3a); animation:marq 1s steps(1) infinite; }
-  @keyframes marq { 50% { border-color:#9a6a1c; filter:none; } }
+    animation:marq 1s steps(1) infinite; }
+  @keyframes marq { 50% { border-color:#9a6a1c; } }
   html[data-theme=sankhau] h1 { text-transform:uppercase; letter-spacing:2px;
     background:linear-gradient(180deg,#fffbe8,#ffd36b 60%,#ff9d2e); -webkit-background-clip:text; background-clip:text;
     filter:drop-shadow(0 0 8px rgba(255,170,60,.6)); }
@@ -1297,7 +1296,7 @@
     </div>
   </section>
 
-  <footer id="foot">Bầu Cua Tôm Cá · chúc mừng năm mới · <span id="ver">v28.13</span></footer>
+  <footer id="foot">Bầu Cua Tôm Cá · chúc mừng năm mới · <span id="ver">v28.14</span></footer>
 </div>
 <div id="reveal"><canvas id="fw"></canvas><div class="rv-row" id="rvRow"></div><div class="rv-msg" id="rvMsg"></div><div class="rv-hint">Chạm để đóng</div></div>
 <div id="tell"></div>
