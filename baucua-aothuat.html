@@ -1242,6 +1242,24 @@
     html[data-theme=toigian] .board { grid-template-columns:repeat(3, minmax(0,1fr)); }
     html[data-theme=toigian] .cell .ico { font-size:clamp(28px, 11vh, 50px); }
   }
+
+  /* Hoàng Kim: chừa chỗ quanh bát (nắp to hơn đĩa 6%, đồng xu có viền ngoài) để vòng xu không đè lên bát */
+  html[data-theme=hoangkim] .bowl { margin-block:calc(var(--bw) * .04 + 8px); }
+  @media (orientation: landscape) and (min-height: 501px) {
+    html[data-theme=hoangkim] .app { --bw:min(29vw, calc((100vh - 200px) / 1.92)); grid-template-rows:auto var(--coin) auto auto var(--coin) auto; }
+    html[data-theme=hoangkim] .stats-head { flex-wrap:nowrap; gap:6px; }
+    html[data-theme=hoangkim] .stats-head b { font-size:15px; letter-spacing:2px; white-space:nowrap; }
+    html[data-theme=hoangkim] .stats-head button { white-space:nowrap; padding:4px 10px; }
+  }
+  @media (orientation: landscape) and (max-height: 500px) {
+    html[data-theme=hoangkim] .bowl { margin-block:calc(var(--bw) * .04); }
+  }
+
+  /* chừa chỗ cho nắp (to hơn đĩa) ở các bản khác */
+  html[data-theme=vip] .actions, html[data-theme=sankhau] .actions { margin-top:calc(var(--bw) * .04 + 6px); }
+  @media (orientation: portrait) and (max-width: 699px) { html:not([data-theme]) .bowl { margin-block:calc(var(--bw) * .04 + 4px); } }
+  @media (orientation: landscape) and (max-height: 500px) { html[data-theme=sankhau] .bowl { margin-inline:calc(var(--bw) * .05); } }
+  @media (orientation: landscape) and (min-height: 640px) { html[data-theme=vip] header { margin-bottom:calc(var(--bw) * .04); } }
 </style>
 </head>
 <body>
@@ -1277,7 +1295,7 @@
     </div>
   </section>
 
-  <footer id="foot">Bầu Cua Tôm Cá · chúc mừng năm mới · <span id="ver">v26.12</span></footer>
+  <footer id="foot">Bầu Cua Tôm Cá · chúc mừng năm mới · <span id="ver">v27.12</span></footer>
 </div>
 <div id="reveal"><canvas id="fw"></canvas><div class="rv-row" id="rvRow"></div><div class="rv-msg" id="rvMsg"></div><div class="rv-hint">Chạm để đóng</div></div>
 <div id="tell"></div>
